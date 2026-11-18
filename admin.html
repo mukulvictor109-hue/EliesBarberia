@@ -2,108 +2,136 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de Administración - Eliel's Barber</title>
 </head>
 <body>
 
-<h1>Panel de Control y Personalización</h1>
-<p>Configuración general del establecimiento: <strong>Eliel's Barber</strong></p>
+<header>
+    <h1>Panel de Control - Eliel's Barber</h1>
+    <nav aria-label="Navegación administrativa">
+        <ul>
+            <li><a href="index.html">Ver Sitio Público</a></li>
+            <li><a href="admin.html">Configuración del Negocio</a></li>
+        </ul>
+    </nav>
+</header>
 
-<nav>
-    <a href="index.html">Ver Sitio Público</a> |
-    <a href="admin.html">Panel de Administración</a>
-</nav>
+<main>
+    <section>
+        <h2>1. Identidad Visual del Establecimiento</h2>
+        <form action="#" method="POST">
+            <fieldset>
+                <legend>Datos Generales y Licencia</legend>
 
-<hr>
+                <p>
+                    <label for="tenant_id">ID de Sucursal <span class="nota">(Asignado por el sistema)</span>:</label>
+                    <input type="text" id="tenant_id" value="BARBER-001-ELIEL" disabled>
+                </p>
 
-<h2>1. Identidad Visual y Redes Sociales</h2>
-<form action="#" method="POST">
-    <label for="nombre_negocio">Nombre de la Barbería:</label><br>
-    <input type="text" id="nombre_negocio" value="Eliel's Barber"><br><br>
+                <p>
+                    <label for="nombre_negocio">Nombre Comercial <span class="obligatorio">*</span>:</label>
+                    <input type="text" id="nombre_negocio" name="nombre_negocio" value="Eliel's Barber" required>
+                </p>
 
-    <label for="eslogan">Eslogan:</label><br>
-    <input type="text" id="eslogan" value="Estilo, precisión y atención personalizada"><br><br>
+                <p>
+                    <label for="eslogan">Eslogan:</label>
+                    <input type="text" id="eslogan" name="eslogan" value="Estilo, precisión y atención personalizada">
+                </p>
 
-    <label for="logo">Logotipo del Negocio:</label><br>
-    <input type="file" id="logo" accept="image/*"><br><br>
+                <p>
+                    <label for="logo">Logotipo del Negocio:</label>
+                    <input type="file" id="logo" name="logo" accept="image/*">
+                </p>
 
-    <label for="facebook">Enlace de Facebook:</label><br>
-    <input type="url" id="facebook" placeholder="https://facebook.com/..."><br><br>
+                <p>
+                    <label for="facebook">URL de Facebook:</label>
+                    <input type="url" id="facebook" name="facebook" placeholder="https://facebook.com/elielsbarber">
+                </p>
 
-    <label for="instagram">Enlace de Instagram:</label><br>
-    <input type="url" id="instagram" placeholder="https://instagram.com/..."><br><br>
+                <p>
+                    <label for="instagram">URL de Instagram:</label>
+                    <input type="url" id="instagram" name="instagram" placeholder="https://instagram.com/elielsbarber">
+                </p>
 
-    <button type="submit">Guardar Identidad</button>
-</form>
+                <p>
+                    <button type="submit">Guardar Identidad</button>
+                </p>
+            </fieldset>
+        </form>
+    </section>
 
-<hr>
+    <section>
+        <h2>2. Gestión de Catálogo (Servicios y Productos)</h2>
+        <form action="#" method="POST">
+            <fieldset>
+                <legend>Nuevo Registro</legend>
 
-<h2>2. Agregar Nuevo Servicio o Producto</h2>
-<form action="#" method="POST">
-    <label for="tipo">Tipo de registro:</label><br>
-    <select id="tipo">
-        <option value="servicio">Servicio de Barbería</option>
-        <option value="producto">Producto (Cera, Gel, Aceite)</option>
-    </select><br><br>
+                <p>
+                    <label for="tipo">Categoría <span class="obligatorio">*</span>:</label>
+                    <select id="tipo" name="tipo">
+                        <option value="servicio">Servicio de Barbería</option>
+                        <option value="producto">Producto (Cera, Gel, Aceite)</option>
+                    </select>
+                </p>
 
-    <label for="nombre_item">Nombre del Servicio / Producto:</label><br>
-    <input type="text" id="nombre_item" required><br><br>
+                <p>
+                    <label for="nombre_item">Nombre <span class="obligatorio">*</span>:</label>
+                    <input type="text" id="nombre_item" name="nombre_item" required>
+                </p>
 
-    <label for="precio">Precio (MXN):</label><br>
-    <input type="number" id="precio" step="0.01" required><br><br>
+                <p>
+                    <label for="precio">Precio (MXN) <span class="obligatorio">*</span>:</label>
+                    <input type="number" id="precio" name="precio" step="0.01" required>
+                </p>
 
-    <label for="duracion">Duración estimada en minutos (solo servicios):</label><br>
-    <input type="number" id="duracion" placeholder="Ej. 30"><br><br>
+                <p>
+                    <label for="duracion">Duración en minutos <span class="nota">(Solo servicios)</span>:</label>
+                    <input type="number" id="duracion" name="duracion" placeholder="Ej. 30">
+                </p>
 
-    <button type="submit">Agregar al Catálogo</button>
-</form>
+                <p>
+                    <button type="submit">Agregar al Catálogo</button>
+                </p>
+            </fieldset>
+        </form>
+    </section>
 
-<hr>
+    <section>
+        <h2>3. Agenda de Citas del Día</h2>
+        <table>
+            <thead>
+            <tr>
+                <th scope="col">Cliente</th>
+                <th scope="col">Barbero</th>
+                <th scope="col">Servicio</th>
+                <th scope="col">Fecha y Hora</th>
+                <th scope="col">Estado</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr>
+                <td>Carlos Mendoza</td>
+                <td>Eliel</td>
+                <td>Paquete Eliel's</td>
+                <td>18/11/2026 - 04:00 PM</td>
+                <td><span class="estado-confirmada">Confirmada</span></td>
+            </tr>
+            <tr>
+                <td>Luis Fernando</td>
+                <td>Carlos</td>
+                <td>Corte Clásico</td>
+                <td>18/11/2026 - 05:00 PM</td>
+                <td><span class="estado-pendiente">Pendiente</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
 
-<h2>3. Gestión de Personal y Horarios</h2>
-<form action="#" method="POST">
-    <label for="nombre_barbero">Nombre del Barbero:</label><br>
-    <input type="text" id="nombre_barbero" required><br><br>
-
-    <label for="especialidad">Especialidad:</label><br>
-    <input type="text" id="especialidad" required><br><br>
-
-    <label for="horario">Horario de Atención:</label><br>
-    <input type="text" id="horario" placeholder="Ej. Lunes a Sábado, 10:00 AM - 8:00 PM" required><br><br>
-
-    <button type="submit">Registrar Barbero</button>
-</form>
-
-<hr>
-
-<h2>4. Agenda de Citas Programadas</h2>
-<table border="1">
-    <thead>
-    <tr>
-        <th>Cliente</th>
-        <th>Barbero</th>
-        <th>Servicio</th>
-        <th>Fecha y Hora</th>
-        <th>Estado</th>
-    </tr>
-    </thead>
-    <tbody>
-    <tr>
-        <td>Carlos Mendoza</td>
-        <td>Eliel</td>
-        <td>Paquete Eliel's (Corte + Barba)</td>
-        <td>18/11/2026 - 04:00 PM</td>
-        <td>Confirmada</td>
-    </tr>
-    <tr>
-        <td>Luis Fernando</td>
-        <td>Barbero Auxiliar</td>
-        <td>Corte Clásico</td>
-        <td>18/11/2026 - 05:00 PM</td>
-        <td>Pendiente</td>
-    </tr>
-    </tbody>
-</table>
+<footer>
+    <small>Sistema Multi-Barbería v2.0 - Panel Administrativo.</small>
+</footer>
 
 </body>
 </html>
