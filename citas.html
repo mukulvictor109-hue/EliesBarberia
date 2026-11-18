@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Agendar Cita - Eliel's Barber</title>
+</head>
+<body>
+
+<h1>Agendar Cita en Eliel's Barber</h1>
+
+<nav>
+    <a href="index.html">Inicio</a> |
+    <a href="servicios.html">Servicios y Productos</a> |
+    <a href="barberos.html">Nuestros Barberos</a> |
+    <a href="citas.html">Agendar Cita</a>
+</nav>
+
+<hr>
+
+<p>Completa los siguientes datos para reservar tu espacio sin esperas:</p>
+
+<form action="#" method="POST">
+    <label for="cliente">Tu Nombre Completo:</label><br>
+    <input type="text" id="cliente" name="cliente" required><br><br>
+
+    <label for="telefono">Teléfono / WhatsApp (para confirmaciones):</label><br>
+    <input type="tel" id="telefono" name="telefono" required><br><br>
+
+    <label for="barbero">Selecciona tu Barbero:</label><br>
+    <select id="barbero" name="barbero" required>
+        <option value="">-- Elige un barbero --</option>
+        <option value="eliel">Eliel (Barbero Principal)</option>
+        <option value="auxiliar">Barbero Auxiliar</option>
+    </select><br><br>
+
+    <label for="servicio">Selecciona el Servicio:</label><br>
+    <select id="servicio" name="servicio" required>
+        <option value="">-- Elige un servicio --</option>
+        <option value="clasico">Corte Clásico - $150.00 MXN</option>
+        <option value="fade">Fade / Desvanecido - $180.00 MXN</option>
+        <option value="barba">Alineación y Ritual de Barba - $100.00 MXN</option>
+        <option value="paquete">Paquete Eliel's (Corte + Barba) - $250.00 MXN</option>
+    </select><br><br>
+
+    <label for="fecha">Fecha de la Cita:</label><br>
+    <input type="date" id="fecha" name="fecha" required><br><br>
+
+    <label for="hora">Horario Disponible:</label><br>
+    <input type="time" id="hora" name="hora" required><br><br>
+
+    <button type="submit">Confirmar Reservación</button>
+</form>
+
+</body>
+</html>
