@@ -1,0 +1,298 @@
+/* Colores y medidas del negocio */
+:root {
+    --color-primario: #1a1a1a;
+    --color-secundario: #2c2c2c;
+    --color-acento: #c59d5f;
+    --color-fondo: #f4f4f4;
+    --color-tarjeta: #ffffff;
+    --color-texto: #222222;
+    --color-borde: #d1d1d1;
+    --espacio-fijo: 30px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+    line-height: 1.6;
+}
+
+header {
+    background-color: var(--color-primario);
+    color: #ffffff;
+    padding: 20px 5%;
+    text-align: center;
+    border-bottom: 4px solid var(--color-acento);
+}
+
+header h1 {
+    font-size: 1.8rem;
+    letter-spacing: 1px;
+}
+
+header p {
+    font-size: 0.95rem;
+    color: #cccccc;
+    margin-bottom: 15px;
+}
+
+nav ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+nav a {
+    display: block;
+    background-color: var(--color-secundario);
+    color: #ffffff;
+    text-decoration: none;
+    padding: 10px;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+nav a:hover {
+    background-color: var(--color-acento);
+    color: var(--color-primario);
+}
+
+main {
+    width: 90%;
+    margin: var(--espacio-fijo) auto;
+}
+
+h2 {
+    font-size: 1.5rem;
+    color: var(--color-primario);
+    margin-bottom: 10px;
+    border-left: 4px solid var(--color-acento);
+    padding-left: 10px;
+}
+
+h3 {
+    font-size: 1.2rem;
+    color: var(--color-primario);
+    margin-bottom: 8px;
+}
+
+p {
+    margin-bottom: 15px;
+}
+
+section, aside {
+    margin-bottom: var(--espacio-fijo);
+}
+
+article {
+    background-color: var(--color-tarjeta);
+    padding: 20px;
+    margin-bottom: 15px;
+    border: 1px solid var(--color-borde);
+    border-radius: 6px;
+}
+
+aside {
+    background-color: var(--color-tarjeta);
+    padding: 20px;
+    border-left: 4px solid var(--color-primario);
+    border-radius: 4px;
+}
+
+main ul {
+    list-style-position: inside;
+    background-color: var(--color-tarjeta);
+    padding: 20px;
+    border-radius: 6px;
+    border: 1px solid var(--color-borde);
+}
+
+main li {
+    margin-bottom: 10px;
+}
+
+.precio {
+    font-weight: bold;
+    color: #1e7e34;
+}
+
+.duracion, .rol, .nota {
+    font-size: 0.9rem;
+    color: #555555;
+}
+
+.obligatorio {
+    color: #c82333;
+    font-weight: bold;
+}
+
+main a {
+    display: inline-block;
+    background-color: var(--color-primario);
+    color: #ffffff;
+    text-decoration: none;
+    padding: 10px 18px;
+    border-radius: 4px;
+    font-weight: 600;
+    margin-top: 5px;
+}
+
+main a:hover {
+    background-color: var(--color-acento);
+    color: var(--color-primario);
+}
+
+form {
+    background-color: var(--color-tarjeta);
+    padding: 20px;
+    border-radius: 6px;
+    border: 1px solid var(--color-borde);
+}
+
+fieldset {
+    border: 1px solid var(--color-borde);
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 4px;
+}
+
+legend {
+    font-weight: bold;
+    padding: 0 8px;
+    color: var(--color-primario);
+}
+
+label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 10px;
+    font-size: 1rem;
+    border: 1px solid var(--color-borde);
+    border-radius: 4px;
+}
+
+input:disabled {
+    background-color: #e9ecef;
+    color: #6c757d;
+    cursor: not-allowed;
+}
+
+button {
+    background-color: var(--color-acento);
+    color: var(--color-primario);
+    font-weight: bold;
+    border: none;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: var(--color-primario);
+    color: #ffffff;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--color-tarjeta);
+    display: block;
+    overflow-x: auto;
+}
+
+th, td {
+    padding: 12px;
+    text-align: left;
+    border: 1px solid var(--color-borde);
+}
+
+th {
+    background-color: var(--color-primario);
+    color: #ffffff;
+}
+
+footer {
+    background-color: var(--color-primario);
+    color: #cccccc;
+    text-align: center;
+    padding: 20px 5%;
+    margin-top: var(--espacio-fijo);
+}
+
+footer ul {
+    list-style: none;
+    margin: 10px 0;
+}
+
+footer a {
+    color: var(--color-acento);
+    text-decoration: none;
+}
+
+/* Tabletas */
+@media (min-width: 768px) {
+    nav ul {
+        flex-direction: row;
+        justify-content: center;
+        gap: 15px;
+    }
+
+    nav a {
+        padding: 8px 16px;
+    }
+
+    main {
+        width: 85%;
+    }
+
+    section[aria-label="Lista de cortes y arreglos"],
+    section[aria-label="Perfiles de barberos"] {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+    }
+
+    section[aria-label="Lista de cortes y arreglos"] article,
+    section[aria-label="Perfiles de barberos"] article {
+        margin-bottom: 0;
+    }
+
+    table {
+        display: table;
+    }
+}
+
+/* Computadoras */
+@media (min-width: 1024px) {
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 10%;
+        text-align: left;
+    }
+
+    header p {
+        margin-bottom: 0;
+    }
+
+    main {
+        width: 80%;
+        max-width: 1100px;
+    }
+
+    button {
+        width: auto;
+        padding: 12px 30px;
+    }
+}
