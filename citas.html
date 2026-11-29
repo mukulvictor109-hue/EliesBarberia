@@ -4,12 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agendar Cita - Eliel's Barber</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
 
 <header>
     <h1>Eliel's Barber</h1>
+    <p>Reservación de citas en línea</p>
+
     <nav aria-label="Navegación principal">
         <ul>
             <li><a href="index.html">Inicio</a></li>
@@ -75,9 +80,25 @@
         </fieldset>
 
         <p>
+            <label for="privacidad">
+                <input type="checkbox" id="privacidad" name="privacidad" required>
+                He leído y acepto el <a href="#aviso-privacidad">Aviso de Privacidad</a> <span class="obligatorio">*</span>
+            </label>
+        </p>
+
+        <p>
             <button type="submit">Confirmar Reservación</button>
         </p>
     </form>
+
+    <aside id="aviso-privacidad">
+        <h3>Aviso de Privacidad y Protección de Datos</h3>
+        <p>
+            En <strong>Eliel's Barber</strong> tus datos personales (nombre y número telefónico)
+            se recaban exclusivamente para registrar, confirmar y dar seguimiento a tu cita.
+            No compartimos ni transferimos tu información con terceros.
+        </p>
+    </aside>
 </main>
 
 <footer>
