@@ -3,6 +3,7 @@
 use App\Models\Barbero;
 use App\Models\Cita;
 use App\Models\Configuracion;
+use App\Models\Evidencia;
 use App\Models\Producto;
 use App\Models\Servicio;
 use Livewire\Attributes\Computed;
@@ -16,9 +17,11 @@ new class extends Component
     public $pestana = 'citas';
     public $mensaje = '';
 
-    // Campos de Horarios
+    // Campos de Horarios y Ubicación
     public $horario_semana = '';
     public $horario_domingo = '';
+    public $direccion_sucursal = '';
+    public $mapa_url = '';
 
     // Campos de Barbero
     public $barbero_nombre = '';
@@ -40,8 +43,14 @@ new class extends Component
 
     public function mount()
     {
+        if (session('mensaje_exito') || (session('errors') && session('errors')->hasAny(['evidencia_titulo', 'evidencia_imagen']))) {
+            $this->pestana = 'evidencias';
+        }
+
         $this->horario_semana = Configuracion::where('clave', 'horario_semana')->value('valor') ?? '';
         $this->horario_domingo = Configuracion::where('clave', 'horario_domingo')->value('valor') ?? '';
+        $this->direccion_sucursal = Configuracion::where('clave', 'direccion_sucursal')->value('valor') ?? 'Calle Principal #123, Centro';
+        $this->mapa_url = Configuracion::where('clave', 'mapa_url')->value('valor') ?? '';
     }
 
     public function cambiarPestana($nombre)
@@ -197,18 +206,35 @@ new class extends Component
         $this->mensaje = 'Producto eliminado.';
     }
 
-    // --- HORARIOS GENERALES ---
+    // --- EVIDENCIAS (FOTOS DE CORTES) ---
+    #[Computed]
+    public function evidencias()
+    {
+        return Evidencia::latest()->get();
+    }
+
+    public function eliminarEvidencia($id)
+    {
+        Evidencia::destroy($id);
+        $this->mensaje = 'Fotografía eliminada de la galería.';
+    }
+
+    // --- HORARIOS Y UBICACIÓN ---
     public function guardarHorarios()
     {
         $this->validate([
             'horario_semana' => 'required|string|max:200',
             'horario_domingo' => 'required|string|max:200',
+            'direccion_sucursal' => 'required|string|max:255',
+            'mapa_url' => 'nullable|string|max:500',
         ]);
 
         Configuracion::updateOrCreate(['clave' => 'horario_semana'], ['valor' => $this->horario_semana]);
         Configuracion::updateOrCreate(['clave' => 'horario_domingo'], ['valor' => $this->horario_domingo]);
+        Configuracion::updateOrCreate(['clave' => 'direccion_sucursal'], ['valor' => $this->direccion_sucursal]);
+        Configuracion::updateOrCreate(['clave' => 'mapa_url'], ['valor' => $this->mapa_url]);
 
-        $this->mensaje = 'Horarios de sucursal actualizados en la página principal.';
+        $this->mensaje = 'Horarios y ubicación actualizados en la página principal.';
     }
 };
 ?>
@@ -219,7 +245,8 @@ new class extends Component
         <button type="button" wire:click="cambiarPestana('barberos')">Barberos</button>
         <button type="button" wire:click="cambiarPestana('servicios')">Servicios</button>
         <button type="button" wire:click="cambiarPestana('productos')">Productos</button>
-        <button type="button" wire:click="cambiarPestana('horarios')">Horarios Sucursal</button>
+        <button type="button" wire:click="cambiarPestana('evidencias')">Evidencias / Cortes</button>
+        <button type="button" wire:click="cambiarPestana('horarios')">Horarios y Ubicación</button>
     </nav>
 
     @if ($mensaje)
@@ -378,12 +405,60 @@ new class extends Component
         @endforeach
     @endif
 
-    {{-- PESTAÑA 5: HORARIOS SUCURSAL --}}
+    {{-- PESTAÑA 5: EVIDENCIAS / GALERÍA DE CORTES --}}
+    @if ($pestana === 'evidencias')
+        <h3>Subir Evidencia de Corte</h3>
+        @if (session('mensaje_exito'))
+            <aside role="alert" style="margin-bottom: 1rem;">
+                <strong>{{ session('mensaje_exito') }}</strong>
+            </aside>
+        @endif
+
+        <form method="POST" action="{{ route('admin.evidencias') }}" enctype="multipart/form-data" style="margin-bottom: 2rem;">
+            @csrf
+            <fieldset>
+                <legend>Nueva fotografía para el portafolio público</legend>
+                <p>
+                    <label>Título o estilo del corte:</label><br>
+                    <input type="text" name="evidencia_titulo" required placeholder="Ej. Mid Fade con diseño de navaja">
+                    @error('evidencia_titulo') <br><strong>{{ $message }}</strong> @enderror
+                </p>
+                <p>
+                    <label>Descripción o barbero que lo realizó (opcional):</label><br>
+                    <input type="text" name="evidencia_descripcion" placeholder="Ej. Trabajo realizado por Eliel">
+                </p>
+                <p>
+                    <label>Fotografía del resultado:</label><br>
+                    <input type="file" name="evidencia_imagen" accept="image/*" required>
+                    @error('evidencia_imagen') <br><strong>{{ $message }}</strong> @enderror
+                </p>
+            </fieldset>
+            <button type="submit">Publicar Evidencia</button>
+        </form>
+
+        <h3>Galería Publicada ({{ $this->evidencias->count() }})</h3>
+        @forelse ($this->evidencias as $evidencia)
+            <article>
+                <h4>{{ $evidencia->titulo }}</h4>
+                @if ($evidencia->descripcion)
+                    <p>{{ $evidencia->descripcion }}</p>
+                @endif
+                <p>
+                    <img src="{{ asset('storage/' . $evidencia->imagen) }}" alt="{{ $evidencia->titulo }}" style="max-width: 240px; border: 3px solid #000;">
+                </p>
+                <button type="button" wire:click="eliminarEvidencia({{ $evidencia->id }})">Eliminar foto</button>
+            </article>
+        @empty
+            <p>Aún no has subido fotografías de cortes.</p>
+        @endforelse
+    @endif
+
+    {{-- PESTAÑA 6: HORARIOS Y UBICACIÓN --}}
     @if ($pestana === 'horarios')
-        <h3>Editar Horarios Públicos de la Barbería</h3>
+        <h3>Editar Horarios y Ubicación de la Barbería</h3>
         <form wire:submit="guardarHorarios">
             <fieldset>
-                <legend>Texto visible en la página de Inicio</legend>
+                <legend>Información visible en la página de Inicio</legend>
                 <p>
                     <label>Horario entre semana:</label><br>
                     <input type="text" wire:model="horario_semana" style="width: 100%; max-width: 450px;">
@@ -392,8 +467,16 @@ new class extends Component
                     <label>Horario de domingo:</label><br>
                     <input type="text" wire:model="horario_domingo" style="width: 100%; max-width: 450px;">
                 </p>
+                <p>
+                    <label>Dirección física de la sucursal:</label><br>
+                    <input type="text" wire:model="direccion_sucursal" placeholder="Ej. Calle 26 x 27 y 29, Centro, Motul" style="width: 100%; max-width: 450px;">
+                </p>
+                <p>
+                    <label>Enlace de Google Maps (opcional):</label><br>
+                    <input type="url" wire:model="mapa_url" placeholder="https://maps.google.com/..." style="width: 100%; max-width: 450px;">
+                </p>
             </fieldset>
-            <button type="submit">Actualizar Horarios</button>
+            <button type="submit">Guardar Horarios y Ubicación</button>
         </form>
     @endif
 </div>

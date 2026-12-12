@@ -4,6 +4,7 @@ use App\Models\Barbero;
 use App\Models\Configuracion;
 use App\Models\Producto;
 use App\Models\Servicio;
+use App\Models\Evidencia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -11,8 +12,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     $horarioSemana = Configuracion::where('clave', 'horario_semana')->value('valor') ?? 'Lunes a Sábado: 10:00 AM - 8:00 PM';
     $horarioDomingo = Configuracion::where('clave', 'horario_domingo')->value('valor') ?? 'Domingos: 11:00 AM - 5:00 PM';
+    $direccion = Configuracion::where('clave', 'direccion_sucursal')->value('valor') ?? 'Calle Principal #123, Centro';
+    $mapaUrl = Configuracion::where('clave', 'mapa_url')->value('valor');
+    $evidencias = Evidencia::latest()->get();
 
-    return view('inicio', compact('horarioSemana', 'horarioDomingo'));
+    return view('inicio', compact('horarioSemana', 'horarioDomingo', 'direccion', 'mapaUrl', 'evidencias'));
 })->name('inicio');
 
 Route::get('/servicios', function () {
@@ -63,3 +67,21 @@ Route::post('/logout', function (Request $request) {
 Route::get('/admin', function () {
     return view('admin');
 })->name('admin')->middleware('auth');
+
+Route::post('/admin/evidencias', function (Request $request) {
+    $request->validate([
+        'evidencia_titulo' => 'required|string|max:100',
+        'evidencia_descripcion' => 'nullable|string|max:255',
+        'evidencia_imagen' => 'required|image|max:10240',
+    ]);
+
+    $rutaImagen = $request->file('evidencia_imagen')->store('evidencias', 'public');
+
+    Evidencia::create([
+        'titulo' => $request->evidencia_titulo,
+        'descripcion' => $request->evidencia_descripcion,
+        'imagen' => $rutaImagen,
+    ]);
+
+    return back()->with('mensaje_exito', 'Evidencia de corte publicada en la galería.');
+})->name('admin.evidencias')->middleware('auth');
