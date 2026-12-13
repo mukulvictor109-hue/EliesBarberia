@@ -436,6 +436,10 @@
                         } else {
                             $imgProducto = $fotosProductos[$index % count($fotosProductos)];
                         }
+
+                        $enCarrito = $carrito[$producto->id]['cantidad'] ?? 0;
+                        $stockRestante = max(0, (int) $producto->stock - $enCarrito);
+                        $tieneStock = $producto->disponible && $stockRestante > 0;
                     @endphp
 
                     <div class="eb-product-card">
@@ -443,8 +447,14 @@
                             <img src="{{ $imgProducto }}" alt="{{ $producto->nombre }}">
                             <div class="eb-ritual-top-tag">
                                 <span class="eb-num-pill">{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}</span>
-                                <span class="eb-stock-tag {{ $producto->disponible ? '' : 'out' }}">
-                                    {{ $producto->disponible ? 'DISPONIBLE EN TIENDA' : 'AGOTADO' }}
+                                <span class="eb-stock-tag {{ $tieneStock ? '' : 'out' }}">
+                                    @if (!$producto->disponible || $producto->stock <= 0)
+                                        AGOTADO
+                                    @elseif ($stockRestante === 1)
+                                        QUEDA 1 UNIDAD
+                                    @else
+                                        QUEDAN {{ $stockRestante }} UNIDADES
+                                    @endif
                                 </span>
                             </div>
                         </div>
@@ -452,8 +462,14 @@
                         <div class="eb-product-info">
                             <div>
                                 <h3>{{ $producto->nombre }}</h3>
-                                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--ink-muted);">
-                                    {{ $producto->disponible ? 'Entrega en sucursal' : 'Agotado temporalmente' }}
+                                <span style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: {{ $tieneStock ? 'var(--ink-muted)' : 'var(--coral)' }};">
+                                    @if (!$producto->disponible || $producto->stock <= 0)
+                                        Sin existencias en sucursal
+                                    @elseif ($stockRestante === 0)
+                                        Ya apartaste el límite disponible
+                                    @else
+                                        {{ $stockRestante }} {{ $stockRestante === 1 ? 'pieza disponible' : 'piezas disponibles' }}
+                                    @endif
                                 </span>
                             </div>
                             <span class="eb-product-price">${{ number_format($producto->precio, 0) }}</span>
@@ -461,12 +477,12 @@
 
                         @if ($esAdmin)
                             <div class="eb-product-add-btn" style="background: #2b2b28; cursor: default;">
-                                <span>VISTA DE ADMINISTRADOR</span>
+                                <span>STOCK EN TIENDA: {{ $producto->stock }} PZS</span>
                                 <span>●</span>
                             </div>
-                        @elseif (!$producto->disponible)
+                        @elseif (!$tieneStock)
                             <div class="eb-product-add-btn" style="background: #7c7b76; cursor: not-allowed;">
-                                <span>NO DISPONIBLE</span>
+                                <span>{{ ($producto->disponible && $producto->stock > 0) ? 'LÍMITE DE STOCK EN BOLSA' : 'NO DISPONIBLE' }}</span>
                                 <span>✕</span>
                             </div>
                         @elseif (auth()->check())
@@ -574,7 +590,7 @@
 
                                 <p style="margin-bottom: 1.25rem;">
                                     <label for="cliente_telefono">Teléfono / WhatsApp (10 dígitos):</label><br>
-                                    <input type="tel" id="cliente_telefono" name="cliente_telefono" value="{{ old('cliente_telefono') }}" required maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="10 dígitos (Ej. 9911234567)">
+                                    <input type="tel" id="cliente_telefono" name="cliente_telefono" value="{{ old('cliente_telefono', Auth::user()?->telefono) }}" required maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="10 dígitos (Ej. 9911234567)">
                                 </p>
 
                                 <button type="submit" class="eb-cta-lime" style="width: 100%; justify-content: center;">

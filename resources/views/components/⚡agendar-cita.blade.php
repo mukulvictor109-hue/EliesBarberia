@@ -27,6 +27,7 @@ new class extends Component
         $this->fecha = now()->format('Y-m-d');
         if (Auth::check()) {
             $this->cliente_nombre = Auth::user()->name;
+            $this->cliente_telefono = Auth::user()->telefono ?? '';
         }
     }
 
@@ -129,6 +130,10 @@ new class extends Component
             return;
         }
 
+        if (Auth::check() && empty(Auth::user()->telefono)) {
+            Auth::user()->update(['telefono' => $this->cliente_telefono]);
+        }
+
         Cita::create([
             'user_id' => Auth::id(),
             'cliente_nombre' => $this->cliente_nombre,
@@ -141,8 +146,9 @@ new class extends Component
         ]);
 
         $this->citaConfirmada = true;
-        $this->reset(['hora', 'cliente_telefono']);
+        $this->reset(['hora']);
         $this->cliente_nombre = Auth::user()?->name ?? '';
+        $this->cliente_telefono = Auth::user()?->telefono ?? $this->cliente_telefono;
     }
 };
 ?>

@@ -52,7 +52,16 @@ Route::middleware('auth')->group(function () {
             return redirect()->route('admin')->with('mensaje_exito', 'La cuenta de administrador no realiza compras.');
         }
 
+        if (!$producto->disponible || $producto->stock <= 0) {
+            return back()->with('mensaje', "Lo sentimos, \"{$producto->nombre}\" está agotado.");
+        }
+
         $carrito = session()->get('carrito', []);
+        $cantidadActual = $carrito[$producto->id]['cantidad'] ?? 0;
+
+        if ($cantidadActual + 1 > $producto->stock) {
+            return back()->with('mensaje', "Solo quedan {$producto->stock} unidades disponibles de \"{$producto->nombre}\".");
+        }
 
         if (isset($carrito[$producto->id])) {
             $carrito[$producto->id]['cantidad']++;
@@ -104,13 +113,36 @@ Route::middleware('auth')->group(function () {
             'cliente_telefono.digits' => 'El número de teléfono debe tener exactamente 10 dígitos.',
         ]);
 
+        // Verificar que aún haya stock suficiente de cada artículo
+        foreach ($carrito as $prodId => $item) {
+            $prodDb = Producto::find($prodId);
+            if (!$prodDb || !$prodDb->disponible || $prodDb->stock < $item['cantidad']) {
+                $disponibles = $prodDb ? $prodDb->stock : 0;
+                return back()->with('mensaje', "Stock insuficiente para \"{$item['nombre']}\". Solo quedan {$disponibles} disponibles.");
+            }
+        }
+
         $lineas = [];
         $total = 0;
 
-        foreach ($carrito as $item) {
+        foreach ($carrito as $prodId => $item) {
             $subtotal = $item['precio'] * $item['cantidad'];
             $total += $subtotal;
             $lineas[] = "{$item['cantidad']}x {$item['nombre']} ($" . number_format($subtotal, 2) . ")";
+
+            $prodDb = Producto::find($prodId);
+            if ($prodDb) {
+                $nuevoStock = max(0, $prodDb->stock - $item['cantidad']);
+                $prodDb->update([
+                    'stock' => $nuevoStock,
+                    'disponible' => $nuevoStock > 0,
+                ]);
+            }
+        }
+
+        // Si el cliente aún no tenía teléfono guardado, lo guardamos en su perfil
+        if (empty(Auth::user()->telefono)) {
+            Auth::user()->update(['telefono' => $request->cliente_telefono]);
         }
 
         Pedido::create([
@@ -165,6 +197,21 @@ Route::middleware('auth')->group(function () {
             'historialPedidos'
         ));
     })->name('mi-cuenta');
+
+    Route::post('/mi-cuenta/telefono', function (Request $request) {
+        $request->validate([
+            'telefono' => 'required|digits:10',
+        ], [
+            'telefono.required' => 'Ingresa tu número de teléfono o WhatsApp.',
+            'telefono.digits' => 'El número debe tener exactamente 10 dígitos numéricos.',
+        ]);
+
+        Auth::user()->update([
+            'telefono' => $request->telefono,
+        ]);
+
+        return back()->with('mensaje', 'Tu número de teléfono quedó guardado en tu cuenta.');
+    })->name('mi-cuenta.telefono');
 });
 
 // Rutas de autenticación y Panel de Administración
@@ -209,6 +256,10 @@ Route::get('/auth/google/callback', function () {
 
     if ($user->email === 'admin@elielsbarber.com' || $user->role === 'admin') {
         return redirect()->route('admin');
+    }
+
+    if (empty($user->telefono)) {
+        return redirect()->route('mi-cuenta')->with('mensaje', '¡Bienvenido! Guarda tu número de WhatsApp (10 dígitos) para agilizar tus citas y pedidos.');
     }
 
     return redirect()->route('inicio');

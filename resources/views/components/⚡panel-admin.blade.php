@@ -37,6 +37,7 @@ new class extends Component
     // Campos de Producto
     public $producto_nombre = '';
     public $producto_precio = '';
+    public $producto_stock = 10;
     public $producto_disponible = true;
 
     // Filtros de Reporte de Ventas
@@ -295,17 +296,42 @@ new class extends Component
         $this->validate([
             'producto_nombre' => 'required|string|max:100',
             'producto_precio' => 'required|numeric|min:0',
+            'producto_stock' => 'required|integer|min:0',
         ]);
 
         Producto::create([
             'nombre' => $this->producto_nombre,
             'precio' => $this->producto_precio,
-            'disponible' => (bool) $this->producto_disponible,
+            'stock' => (int) $this->producto_stock,
+            'disponible' => (bool) $this->producto_disponible && ((int) $this->producto_stock > 0),
         ]);
 
         $this->reset(['producto_nombre', 'producto_precio']);
+        $this->producto_stock = 10;
         $this->producto_disponible = true;
         $this->mensaje = 'Producto publicado. Ahora puedes subirle su foto abajo.';
+    }
+
+    public function ajustarStock($id, $cambio)
+    {
+        $producto = Producto::findOrFail($id);
+        $nuevoStock = max(0, (int) $producto->stock + (int) $cambio);
+        $producto->update([
+            'stock' => $nuevoStock,
+            'disponible' => $nuevoStock > 0,
+        ]);
+        $this->mensaje = "Stock de \"{$producto->nombre}\" actualizado a {$nuevoStock} unidades.";
+    }
+
+    public function actualizarStockDirecto($id, $valor)
+    {
+        $producto = Producto::findOrFail($id);
+        $nuevoStock = max(0, (int) $valor);
+        $producto->update([
+            'stock' => $nuevoStock,
+            'disponible' => $nuevoStock > 0,
+        ]);
+        $this->mensaje = "Stock de \"{$producto->nombre}\" guardado en {$nuevoStock} unidades.";
     }
 
     public function toggleProducto($id)
@@ -791,6 +817,10 @@ new class extends Component
                     <input type="number" step="0.01" wire:model="producto_precio" placeholder="190">
                 </p>
                 <p>
+                    <label>Stock inicial (unidades en tienda):</label><br>
+                    <input type="number" min="0" wire:model="producto_stock" placeholder="10">
+                </p>
+                <p>
                     <label>
                         <input type="checkbox" wire:model="producto_disponible"> Disponible en tienda
                     </label>
@@ -807,13 +837,24 @@ new class extends Component
                     <p><img src="{{ asset('storage/' . $producto->imagen) }}" alt="{{ $producto->nombre }}" style="max-width: 120px; border: 2px solid #000;"></p>
                 @endif
 
+                <div style="margin: 0.75rem 0; padding: 0.85rem; background: var(--white); border: var(--border-hard); display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+                    <strong>Existencias: {{ $producto->stock }} unidades</strong>
+                    <button type="button" wire:click="ajustarStock({{ $producto->id }}, -1)" style="padding: 0.4rem 0.75rem;">-1</button>
+                    <button type="button" wire:click="ajustarStock({{ $producto->id }}, 1)" style="padding: 0.4rem 0.75rem; background: var(--lime); color: var(--ink-black);">+1</button>
+                    <button type="button" wire:click="ajustarStock({{ $producto->id }}, 5)" style="padding: 0.4rem 0.75rem; background: var(--lime); color: var(--ink-black);">+5</button>
+                    <label style="margin-left: 0.5rem; font-size: 0.75rem;">
+                        Fijar exacto:
+                        <input type="number" min="0" value="{{ $producto->stock }}" wire:change="actualizarStockDirecto({{ $producto->id }}, $event.target.value)" style="width: 85px; padding: 0.35rem 0.5rem; margin-top: 0;">
+                    </label>
+                </div>
+
                 <form method="POST" action="{{ route('admin.productos.foto', $producto) }}" enctype="multipart/form-data" style="margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
                     @csrf
                     <input type="file" name="imagen" accept="image/*" required>
                     <button type="submit">Guardar Foto</button>
                 </form>
 
-                <p>Estado: <strong>{{ $producto->disponible ? 'Disponible' : 'Agotado' }}</strong></p>
+                <p>Estado: <strong>{{ ($producto->disponible && $producto->stock > 0) ? 'Disponible (' . $producto->stock . ' pzs)' : 'Agotado' }}</strong></p>
                 <button type="button" wire:click="toggleProducto({{ $producto->id }})">
                     Cambiar disponibilidad
                 </button>

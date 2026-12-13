@@ -7,6 +7,7 @@
     $totalCitas = $citasActivas->sum(fn($c) => $c->servicio->precio ?? 0);
     $totalPedidos = $pedidosPendientes->sum('total');
     $totalUnificado = $totalCitas + $totalPedidos;
+    $tieneTelefono = !empty(Auth::user()->telefono);
 @endphp
 
 <style>
@@ -52,6 +53,20 @@
         display: block;
         font-weight: 400;
         font-style: italic;
+    }
+
+    .eb-phone-card {
+        background: {{ $tieneTelefono ? 'var(--white)' : 'var(--ink-black)' }};
+        color: {{ $tieneTelefono ? 'var(--ink-black)' : 'var(--white)' }};
+        border: var(--border-hard);
+        box-shadow: 5px 5px 0 {{ $tieneTelefono ? 'var(--ink-black)' : 'var(--lime)' }};
+        padding: 1.5rem;
+        margin-bottom: 2.25rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1.25rem;
     }
 
     .eb-summary-grid {
@@ -165,6 +180,53 @@
         </div>
     </div>
 
+    {{-- TELÉFONO / WHATSAPP DEL CLIENTE --}}
+    <div class="eb-phone-card">
+        <div style="max-width: 520px;">
+            <span style="display: inline-block; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: {{ $tieneTelefono ? 'var(--ink-muted)' : 'var(--lime)' }}; margin-bottom: 0.25rem;">
+                {{ $tieneTelefono ? 'CONTACTO REGISTRADO' : 'PASO RECOMENDADO · REGISTRA TU WHATSAPP' }}
+            </span>
+            <h3 style="font-size: 1.2rem; margin-bottom: 0.3rem;">
+                {{ $tieneTelefono ? 'Tu número de contacto: ' . Auth::user()->telefono : 'Guarda tu número una sola vez' }}
+            </h3>
+            <p style="font-size: 0.88rem; margin: 0; color: {{ $tieneTelefono ? 'var(--ink-muted)' : '#d6d4cc' }};">
+                Se rellenará automáticamente cada vez que agendes un corte o apartes productos en tienda.
+            </p>
+        </div>
+
+        <form method="POST" action="{{ route('mi-cuenta.telefono') }}" style="display: flex; gap: 0.65rem; align-items: flex-end; flex-wrap: wrap;">
+            @csrf
+            <div>
+                <label for="telefono" style="display: block; font-size: 0.7rem; margin-bottom: 0.25rem; color: {{ $tieneTelefono ? 'var(--ink-black)' : 'var(--lime)' }};">
+                    WhatsApp (10 dígitos)
+                </label>
+                <input
+                    type="tel"
+                    id="telefono"
+                    name="telefono"
+                    value="{{ old('telefono', Auth::user()->telefono) }}"
+                    maxlength="10"
+                    minlength="10"
+                    pattern="[0-9]{10}"
+                    inputmode="numeric"
+                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                    placeholder="Ej. 9911234567"
+                    required
+                    style="width: 210px; margin-top: 0; background: var(--white); color: var(--ink-black);"
+                >
+            </div>
+            <button type="submit" class="eb-cta-lime">
+                {{ $tieneTelefono ? 'ACTUALIZAR NÚMERO' : 'GUARDAR NÚMERO ✓' }}
+            </button>
+        </form>
+
+        @error('telefono')
+            <div style="width: 100%; color: var(--coral); font-weight: 700; font-size: 0.85rem;">
+                {{ $message }}
+            </div>
+        @enderror
+    </div>
+
     {{-- TARJETAS DE COBRO UNIFICADO --}}
     <div class="eb-summary-grid">
         <div class="eb-kpi-box">
@@ -188,7 +250,6 @@
 
     {{-- DETALLE DE LO PENDIENTE --}}
     <div class="eb-account-cols">
-        {{-- COLUMNA 1: CITAS PENDIENTES / CONFIRMADAS --}}
         <div class="eb-panel-box">
             <h2>Mis Citas Activas</h2>
 
@@ -213,7 +274,6 @@
             @endforelse
         </div>
 
-        {{-- COLUMNA 2: PRODUCTOS APARTADOS --}}
         <div class="eb-panel-box">
             <h2>Mis Productos Apartados</h2>
 
