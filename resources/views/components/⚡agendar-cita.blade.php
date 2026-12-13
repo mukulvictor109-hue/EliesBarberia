@@ -41,6 +41,18 @@ new class extends Component
     }
 
     #[Computed]
+    public function citasActivasUsuario()
+    {
+        if (!Auth::check()) {
+            return 0;
+        }
+
+        return Cita::where('user_id', Auth::id())
+            ->whereIn('estado', ['pendiente', 'confirmada'])
+            ->count();
+    }
+
+    #[Computed]
     public function barberos()
     {
         return Barbero::where('activo', true)->get();
@@ -83,6 +95,11 @@ new class extends Component
 
     public function agendar()
     {
+        if ($this->citasActivasUsuario >= 3) {
+            $this->addError('limite', 'Has alcanzado el límite máximo de 3 citas activas simultáneas. Espera a que se complete alguno de tus servicios actuales para agendar otro.');
+            return;
+        }
+
         $this->validate([
             'barbero' => 'required|exists:barberos,id',
             'servicio' => 'required|exists:servicios,id',
@@ -187,9 +204,29 @@ new class extends Component
                 <h3 style="margin-bottom: 0.35rem;">¡CITA REGISTRADA CON ÉXITO!</h3>
                 <p style="margin: 0; font-weight: 500;">Tu lugar ha quedado apartado. Te esperamos puntual en sucursal.</p>
             </div>
-            <button type="button" wire:click="$set('citaConfirmada', false)">Agendar otra cita</button>
+            @if ($this->citasActivasUsuario < 3)
+                <button type="button" wire:click="$set('citaConfirmada', false)">Agendar otra cita</button>
+            @endif
         </aside>
     @endif
+
+    @if ($this->citasActivasUsuario >= 3)
+        <aside role="alert" style="margin-bottom: 2rem; flex-direction: column; align-items: flex-start; background-color: #111111; color: #FFFFFF; border: 2px solid var(--lime);">
+            <div>
+                <h3 style="color: var(--lime); margin-bottom: 0.35rem;">LÍMITE DE SERVICIOS ACTIVOS ALCANZADO (3/3)</h3>
+                <p style="margin: 0 0 0.85rem 0; font-weight: 400; color: #EAE8E1;">
+                    Ya cuentas con 3 servicios pendientes o confirmados. Por favor espera a ser atendido en sucursal antes de reservar otro horario.
+                </p>
+                <a href="{{ route('mi-cuenta') }}" class="eb-cta-lime">VER MIS CITAS EN MI CUENTA ↗</a>
+            </div>
+        </aside>
+    @endif
+
+    @error('limite')
+        <aside role="alert" style="margin-bottom: 1.5rem;">
+            <strong>{{ $message }}</strong>
+        </aside>
+    @enderror
 
     <form wire:submit="agendar">
         <div class="eb-booking-grid">
@@ -267,7 +304,7 @@ new class extends Component
                 </div>
             </div>
 
-            <button type="submit" class="eb-cta-lime" wire:loading.attr="disabled" style="padding: 0.9rem 1.75rem; font-size: 0.85rem;">
+            <button type="submit" class="eb-cta-lime" wire:loading.attr="disabled" @disabled($this->citasActivasUsuario >= 3) style="padding: 0.9rem 1.75rem; font-size: 0.85rem; {{ $this->citasActivasUsuario >= 3 ? 'opacity: 0.45; cursor: not-allowed;' : '' }}">
                 <span wire:loading.remove>CONFIRMAR MI CITA ↗</span>
                 <span wire:loading>GUARDANDO CITA...</span>
             </button>
