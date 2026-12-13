@@ -22,6 +22,25 @@
                 <li><a href="{{ route('servicios') }}">Servicios y Productos</a></li>
                 <li><a href="{{ route('barberos') }}">Nuestros Barberos</a></li>
                 <li><a href="{{ route('citas') }}">Agendar Cita</a></li>
+
+                @auth
+                    <li>
+                        <a href="{{ Auth::user()->role === 'admin' || Auth::user()->email === 'admin@elielsbarber.com' ? route('admin') : route('inicio') }}" style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                            @if (Auth::user()->avatar)
+                                <img src="{{ Auth::user()->avatar }}" alt="Avatar" style="width: 24px; height: 24px; border-radius: 50%; border: 2px solid #000;">
+                            @endif
+                            <span>{{ Auth::user()->name }}</span>
+                        </a>
+                    </li>
+                    <li>
+                        <form method="POST" action="{{ route('logout') }}" style="display: inline; margin: 0;">
+                            @csrf
+                            <button type="submit">Cerrar Sesión</button>
+                        </form>
+                    </li>
+                @else
+                    <li><a href="{{ route('login') }}">Iniciar Sesión</a></li>
+                @endauth
             </ul>
         </nav>
     </header>

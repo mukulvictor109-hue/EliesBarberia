@@ -11,4 +11,5 @@ class Evidencia extends Model
         'descripcion',
         'imagen',
     ];
+
 }
