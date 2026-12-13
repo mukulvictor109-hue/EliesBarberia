@@ -1004,15 +1004,24 @@ new class extends Component
                 </p>
                 <p>
                     <label for="password_actual">Contraseña Actual (obligatoria para confirmar):</label><br>
-                    <input type="password" id="password_actual" name="password_actual" required placeholder="Ingresa tu contraseña actual">
+                    <div style="display: flex; gap: 0.5rem; align-items: center; max-width: 520px; margin-top: 0.35rem;">
+                        <input type="password" id="password_actual" name="password_actual" required placeholder="Ingresa tu contraseña actual" style="margin-top: 0; flex: 1;">
+                        <button type="button" onclick="(function(b){var i=document.getElementById('password_actual');if(!i)return;var m=i.type==='password';i.type=m?'text':'password';b.textContent=m?'Ocultar':'Mostrar';})(this)" style="margin-top: 0; padding: 0.7rem 0.9rem; white-space: nowrap;">Mostrar</button>
+                    </div>
                 </p>
                 <p>
                     <label for="password_nueva">Nueva Contraseña (opcional, mínimo 8 caracteres):</label><br>
-                    <input type="password" id="password_nueva" name="password_nueva" minlength="8" placeholder="Déjalo en blanco si no deseas cambiarla">
+                    <div style="display: flex; gap: 0.5rem; align-items: center; max-width: 520px; margin-top: 0.35rem;">
+                        <input type="password" id="password_nueva" name="password_nueva" minlength="8" placeholder="Déjalo en blanco si no deseas cambiarla" style="margin-top: 0; flex: 1;">
+                        <button type="button" onclick="(function(b){var i=document.getElementById('password_nueva');if(!i)return;var m=i.type==='password';i.type=m?'text':'password';b.textContent=m?'Ocultar':'Mostrar';})(this)" style="margin-top: 0; padding: 0.7rem 0.9rem; white-space: nowrap;">Mostrar</button>
+                    </div>
                 </p>
                 <p>
                     <label for="password_nueva_confirmation">Confirmar Nueva Contraseña:</label><br>
-                    <input type="password" id="password_nueva_confirmation" name="password_nueva_confirmation" minlength="8" placeholder="Repite la nueva contraseña">
+                    <div style="display: flex; gap: 0.5rem; align-items: center; max-width: 520px; margin-top: 0.35rem;">
+                        <input type="password" id="password_nueva_confirmation" name="password_nueva_confirmation" minlength="8" placeholder="Repite la nueva contraseña" style="margin-top: 0; flex: 1;">
+                        <button type="button" onclick="(function(b){var i=document.getElementById('password_nueva_confirmation');if(!i)return;var m=i.type==='password';i.type=m?'text':'password';b.textContent=m?'Ocultar':'Mostrar';})(this)" style="margin-top: 0; padding: 0.7rem 0.9rem; white-space: nowrap;">Mostrar</button>
+                    </div>
                 </p>
             </fieldset>
             <button type="submit" class="eb-cta-lime">ACTUALIZAR CREDENCIALES SEGURAS ✓</button>

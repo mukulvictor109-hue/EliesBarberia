@@ -78,6 +78,10 @@
     }
 </style>
 
+@php
+    $esAdminTerminos = auth()->check() && (auth()->user()->role === 'admin' || auth()->user()->email === 'admin@elielsbarber.com');
+@endphp
+
 <div class="eb-terms-wrap">
     <span class="eb-terms-kicker">POLÍTICAS DE SERVICIO</span>
     <h1 class="eb-terms-title">TÉRMINOS Y <span>CONDICIONES.</span></h1>
@@ -119,7 +123,7 @@
         </div>
 
         @auth
-            @if (is_null(auth()->user()->acepto_terminos_at))
+            @if (!$esAdminTerminos && is_null(auth()->user()->acepto_terminos_at))
                 <div class="eb-terms-accept-box">
                     @if ($errors->any())
                         <p style="color: var(--coral); font-weight: 700; margin-bottom: 0.75rem;">
@@ -136,12 +140,19 @@
                         <button type="submit" class="eb-cta-lime">ACEPTAR Y CONTINUAR ↗</button>
                     </form>
                 </div>
-            @else
+            @elseif (!$esAdminTerminos)
                 <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                     <span class="duracion">
                         ACEPTADOS EL {{ \Carbon\Carbon::parse(auth()->user()->acepto_terminos_at)->format('d/m/Y') }}
                     </span>
                     <a href="{{ route('inicio') }}" class="eb-cta-lime">VOLVER AL INICIO ↗</a>
+                </div>
+            @else
+                <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <span style="font-size: 0.78rem; color: var(--ink-muted); font-weight: 700; text-transform: uppercase;">
+                        Eliel's Barber Shop · Vista Administrativa
+                    </span>
+                    <a href="{{ route('admin') }}" class="eb-cta-lime">VOLVER AL PANEL ADMIN ↗</a>
                 </div>
             @endif
         @else

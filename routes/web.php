@@ -266,6 +266,10 @@ Route::post('/acceso-admin', function (Request $request) {
             ]);
         }
 
+        if (is_null($user->acepto_terminos_at)) {
+            $user->update(['acepto_terminos_at' => now()]);
+        }
+
         $request->session()->regenerate();
         return redirect()->intended(route('admin'));
     }
@@ -296,6 +300,10 @@ Route::get('/auth/google/callback', function () {
     request()->session()->regenerate();
 
     if ($user->role === 'admin' || $user->email === 'admin@elielsbarber.com') {
+        if (is_null($user->acepto_terminos_at)) {
+            $user->update(['acepto_terminos_at' => now()]);
+        }
+
         return redirect()->route('admin');
     }
 
