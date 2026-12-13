@@ -3,13 +3,14 @@
 use App\Models\Barbero;
 use App\Models\Cita;
 use App\Models\Configuracion;
+use App\Models\Evidencia;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Servicio;
-use App\Models\Evidencia;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -22,6 +23,10 @@ Route::get('/', function () {
 
     return view('inicio', compact('horarioSemana', 'horarioDomingo', 'direccion', 'mapaUrl', 'evidencias'));
 })->name('inicio');
+
+Route::get('/terminos', function () {
+    return view('terminos');
+})->name('terminos');
 
 Route::get('/servicios', function () {
     $servicios = Servicio::where('activo', true)->get();
@@ -38,7 +43,7 @@ Route::get('/barberos', function () {
 
 // Citas: solo clientes autenticados (el admin es redirigido a su panel)
 Route::get('/citas', function () {
-    if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+    if (Auth::user()->role === 'admin' || Auth::user()->email === 'admin@elielsbarber.com') {
         return redirect()->route('admin')->with('mensaje_exito', 'Como administrador gestionas las citas desde tu panel.');
     }
 
@@ -48,7 +53,7 @@ Route::get('/citas', function () {
 // Carrito de compras y cuenta unificada: solo clientes autenticados
 Route::middleware('auth')->group(function () {
     Route::post('/carrito/agregar/{producto}', function (Producto $producto) {
-        if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+        if (Auth::user()->role === 'admin' || Auth::user()->email === 'admin@elielsbarber.com') {
             return redirect()->route('admin')->with('mensaje_exito', 'La cuenta de administrador no realiza compras.');
         }
 
@@ -96,7 +101,7 @@ Route::middleware('auth')->group(function () {
     })->name('carrito.vaciar');
 
     Route::post('/carrito/confirmar', function (Request $request) {
-        if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+        if (Auth::user()->role === 'admin' || Auth::user()->email === 'admin@elielsbarber.com') {
             return redirect()->route('admin');
         }
 
@@ -113,7 +118,6 @@ Route::middleware('auth')->group(function () {
             'cliente_telefono.digits' => 'El número de teléfono debe tener exactamente 10 dígitos.',
         ]);
 
-        // Verificar que aún haya stock suficiente de cada artículo
         foreach ($carrito as $prodId => $item) {
             $prodDb = Producto::find($prodId);
             if (!$prodDb || !$prodDb->disponible || $prodDb->stock < $item['cantidad']) {
@@ -140,7 +144,6 @@ Route::middleware('auth')->group(function () {
             }
         }
 
-        // Si el cliente aún no tenía teléfono guardado, lo guardamos en su perfil
         if (empty(Auth::user()->telefono)) {
             Auth::user()->update(['telefono' => $request->cliente_telefono]);
         }
@@ -161,7 +164,7 @@ Route::middleware('auth')->group(function () {
     })->name('carrito.confirmar');
 
     Route::get('/mi-cuenta', function () {
-        if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+        if (Auth::user()->role === 'admin' || Auth::user()->email === 'admin@elielsbarber.com') {
             return redirect()->route('admin');
         }
 
@@ -214,18 +217,35 @@ Route::middleware('auth')->group(function () {
     })->name('mi-cuenta.telefono');
 });
 
-// Rutas de autenticación y Panel de Administración
+// Rutas de autenticación de Clientes (solo Google)
 Route::get('/login', function () {
     return view('login');
 })->name('login')->middleware('guest');
 
-Route::post('/login', function (Request $request) {
+// Ruta privada exclusiva para acceso de Administrador (limitada a 5 intentos por minuto)
+Route::get('/acceso-admin', function () {
+    return view('admin-login');
+})->name('admin.login')->middleware('guest');
+
+Route::post('/acceso-admin', function (Request $request) {
     $credenciales = $request->validate([
         'email' => ['required', 'email'],
         'password' => ['required'],
     ]);
 
     if (Auth::attempt($credenciales)) {
+        $user = Auth::user();
+
+        if ($user->role !== 'admin' && $user->email !== 'admin@elielsbarber.com') {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Esta cuenta no tiene permisos de administración.',
+            ]);
+        }
+
         $request->session()->regenerate();
         return redirect()->intended(route('admin'));
     }
@@ -233,9 +253,9 @@ Route::post('/login', function (Request $request) {
     return back()->withErrors([
         'email' => 'El correo o la contraseña no son correctos.',
     ])->onlyInput('email');
-})->name('login.post');
+})->middleware('throttle:5,1')->name('admin.login.post');
 
-// Autenticación con Google (Clientes y Admin)
+// Autenticación con Google (Clientes)
 Route::get('/auth/google', function () {
     return Socialite::driver('google')->redirect();
 })->name('google.login');
@@ -253,8 +273,9 @@ Route::get('/auth/google/callback', function () {
     );
 
     Auth::login($user);
+    request()->session()->regenerate();
 
-    if ($user->email === 'admin@elielsbarber.com' || $user->role === 'admin') {
+    if ($user->role === 'admin' || $user->email === 'admin@elielsbarber.com') {
         return redirect()->route('admin');
     }
 
@@ -275,15 +296,49 @@ Route::post('/logout', function (Request $request) {
 // Rutas exclusivas de Administrador
 Route::middleware('auth')->group(function () {
     Route::get('/admin', function () {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             return redirect()->route('inicio');
         }
 
         return view('admin');
     })->name('admin');
 
+    Route::post('/admin/seguridad', function (Request $request) {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
+            abort(403);
+        }
+
+        $request->validate([
+            'name' => 'required|string|max:100',
+            'email' => 'required|email|max:150|unique:users,email,' . Auth::id(),
+            'password_actual' => 'required',
+            'password_nueva' => 'nullable|string|min:8|confirmed',
+        ], [
+            'password_nueva.min' => 'La nueva contraseña debe tener al menos 8 caracteres.',
+            'password_nueva.confirmed' => 'La confirmación de la nueva contraseña no coincide.',
+        ]);
+
+        if (!Hash::check($request->password_actual, Auth::user()->password)) {
+            return back()->withErrors(['password_actual' => 'La contraseña actual no es correcta.']);
+        }
+
+        $datos = [
+            'name' => $request->name,
+            'email' => $request->email,
+            'role' => 'admin',
+        ];
+
+        if ($request->filled('password_nueva')) {
+            $datos['password'] = Hash::make($request->password_nueva);
+        }
+
+        Auth::user()->update($datos);
+
+        return back()->with('mensaje_exito', 'Credenciales de administrador actualizadas correctamente.');
+    })->name('admin.seguridad');
+
     Route::post('/admin/servicios/{servicio}/foto', function (Request $request, Servicio $servicio) {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             abort(403);
         }
 
@@ -298,7 +353,7 @@ Route::middleware('auth')->group(function () {
     })->name('admin.servicios.foto');
 
     Route::post('/admin/productos/{producto}/foto', function (Request $request, Producto $producto) {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             abort(403);
         }
 
@@ -313,7 +368,7 @@ Route::middleware('auth')->group(function () {
     })->name('admin.productos.foto');
 
     Route::post('/admin/barberos/{barbero}/foto', function (Request $request, Barbero $barbero) {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             abort(403);
         }
 
@@ -328,7 +383,7 @@ Route::middleware('auth')->group(function () {
     })->name('admin.barberos.foto');
 
     Route::post('/admin/evidencias', function (Request $request) {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             abort(403);
         }
 
@@ -350,7 +405,7 @@ Route::middleware('auth')->group(function () {
     })->name('admin.evidencias');
 
     Route::post('/admin/pedidos/{pedido}/entregar', function (Pedido $pedido) {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             abort(403);
         }
 
@@ -359,7 +414,7 @@ Route::middleware('auth')->group(function () {
     })->name('admin.pedidos.entregar');
 
     Route::post('/admin/pedidos/{pedido}/eliminar', function (Pedido $pedido) {
-        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+        if (Auth::user()->role !== 'admin' && Auth::user()->email !== 'admin@elielsbarber.com') {
             abort(403);
         }
 

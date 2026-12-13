@@ -359,6 +359,7 @@
         input[type="date"],
         input[type="time"],
         input[type="number"],
+        input[type="url"],
         select,
         textarea {
             width: 100%;
@@ -418,7 +419,7 @@
             text-transform: uppercase;
         }
 
-        /* ================= VENTANA EMERGENTE DE AYUDA CONTEXTUAL ================= */
+        /* ================= VENTANA EMERGENTE DE AYUDA CONTEXTUAL Y MODALES ================= */
         .eb-help-fab {
             position: fixed;
             bottom: 1.5rem;
@@ -545,6 +546,33 @@
             background: var(--bg-stone-dark);
             border-top: var(--border-hard);
             text-align: right;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.65rem;
+        }
+
+        /* ================= BANNER DE COOKIES ================= */
+        .eb-cookie-banner {
+            display: none;
+            position: fixed;
+            bottom: 1.25rem;
+            left: 1.25rem;
+            right: 1.25rem;
+            max-width: 720px;
+            z-index: 995;
+            background: var(--ink-black);
+            color: var(--white);
+            border: 2px solid var(--lime);
+            box-shadow: 6px 6px 0 var(--ink-black);
+            padding: 1.15rem 1.35rem;
+            gap: 1rem;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+
+        .eb-cookie-banner.show {
+            display: flex;
         }
 
         /* ================= FOOTER ESTILO FIGMA ================= */
@@ -674,7 +702,10 @@
         foreach ($carritoNav as $itemNav) {
             $cantidadBolsa += $itemNav['cantidad'];
         }
-        $esAdminNav = Auth::check() && (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin');
+        $esAdminNav = Auth::check() && (Auth::user()->role === 'admin' || Auth::user()->email === 'admin@elielsbarber.com');
+        $urlFacebook = \App\Models\Configuracion::where('clave', 'red_facebook')->value('valor');
+        $urlInstagram = \App\Models\Configuracion::where('clave', 'red_instagram')->value('valor');
+        $urlTiktok = \App\Models\Configuracion::where('clave', 'red_tiktok')->value('valor');
     @endphp
 
     <header class="eb-navbar">
@@ -716,9 +747,9 @@
                         {{ Auth::user()->name }}
                     </span>
 
-                    <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
+                    <form id="ebLogoutForm" method="POST" action="{{ route('logout') }}" style="margin: 0;">
                         @csrf
-                        <button type="submit" class="eb-logout-btn">Salir</button>
+                        <button type="button" class="eb-logout-btn" onclick="abrirConfirmacionSalida()">Salir</button>
                     </form>
                 @endauth
 
@@ -751,6 +782,50 @@
     <main class="eb-main">
         @yield('contenido')
     </main>
+
+    <!-- Banner de Aviso de Cookies -->
+    <div class="eb-cookie-banner" id="ebCookieBanner" role="region" aria-label="Aviso de cookies">
+        <div style="flex: 1; min-width: 240px;">
+            <strong style="color: var(--lime); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; display: block; margin-bottom: 0.2rem;">
+                USO DE COOKIES Y SEGURIDAD DE SESIÓN
+            </strong>
+            <p style="font-size: 0.84rem; color: #EAE8E1; margin: 0;">
+                Utilizamos cookies esenciales y cifradas para mantener tu sesión activa, proteger tus formularios contra ataques CSRF y recordar los productos apartados en tu bolsa.
+            </p>
+        </div>
+        <button type="button" class="eb-cta-lime" onclick="aceptarCookies()">
+            ACEPTAR COOKIES ✓
+        </button>
+    </div>
+
+    <!-- Modal de Confirmación al Cerrar Sesión -->
+    @auth
+    <div class="eb-modal-backdrop" id="ebLogoutModal" onclick="if(event.target === this) cerrarConfirmacionSalida()">
+        <div class="eb-modal-card" role="dialog" aria-modal="true" aria-labelledby="ebLogoutTitle">
+            <div class="eb-modal-header">
+                <div>
+                    <span>Confirmación de Seguridad</span>
+                    <h3 id="ebLogoutTitle">Cerrar Sesión</h3>
+                </div>
+                <button type="button" class="eb-modal-close" onclick="cerrarConfirmacionSalida()">✕</button>
+            </div>
+            <div class="eb-modal-body">
+                <p style="font-size: 1rem; margin-bottom: 0.5rem;">
+                    ¿Estás seguro que quieres salir de la sesión como <strong>{{ Auth::user()->name }}</strong>?
+                </p>
+                <p style="font-size: 0.85rem; color: var(--ink-muted); margin: 0;">
+                    Tendrás que volver a iniciar sesión para agendar citas o consultar tu cuenta.
+                </p>
+            </div>
+            <div class="eb-modal-footer">
+                <button type="button" class="eb-bag-btn" onclick="cerrarConfirmacionSalida()">Cancelar</button>
+                <button type="button" class="eb-logout-btn" style="padding: 0.65rem 1.15rem; background: var(--coral);" onclick="document.getElementById('ebLogoutForm').submit()">
+                    Sí, cerrar sesión
+                </button>
+            </div>
+        </div>
+    </div>
+    @endauth
 
     <!-- Botón flotante de Ayuda Contextual -->
     <button type="button" class="eb-help-fab" onclick="abrirAyudaContextual()">
@@ -796,6 +871,7 @@
                     @if (!$esAdminNav)
                         <li><a href="{{ route('citas') }}">Agendar Cita</a></li>
                     @endif
+                    <li><a href="{{ route('terminos') }}">Términos y Condiciones</a></li>
                 </ul>
             </div>
 
@@ -815,15 +891,25 @@
             <div>
                 <h4>Redes Oficiales</h4>
                 <ul>
-                    <li><a href="https://facebook.com" target="_blank" rel="noopener">Facebook ↗</a></li>
-                    <li><a href="https://instagram.com" target="_blank" rel="noopener">Instagram ↗</a></li>
+                    @if ($urlFacebook)
+                        <li><a href="{{ $urlFacebook }}" target="_blank" rel="noopener">Facebook ↗</a></li>
+                    @endif
+                    @if ($urlInstagram)
+                        <li><a href="{{ $urlInstagram }}" target="_blank" rel="noopener">Instagram ↗</a></li>
+                    @endif
+                    @if ($urlTiktok)
+                        <li><a href="{{ $urlTiktok }}" target="_blank" rel="noopener">TikTok ↗</a></li>
+                    @endif
+                    @if (!$urlFacebook && !$urlInstagram && !$urlTiktok)
+                        <li style="color: #9e9d97; font-size: 0.78rem;">Próximamente en redes</li>
+                    @endif
                 </ul>
             </div>
         </div>
 
         <div class="eb-footer-bottom">
             <span>© {{ date('Y') }} ELIELS' BARBER SHOP · TODOS LOS DERECHOS RESERVADOS</span>
-            <span>ESTILO · PRECISIÓN · OFICIO</span>
+            <span><a href="{{ route('terminos') }}" style="color: #9e9d97; text-decoration: none;">TÉRMINOS Y CONDICIONES</a> · ESTILO · PRECISIÓN · OFICIO</span>
         </div>
     </footer>
 
@@ -846,7 +932,7 @@
                        <ul>
                          <li><strong>Servicios:</strong> Haz clic en <em>Reservar este servicio</em> para ir a citas con el corte ya preseleccionado.</li>
                          <li><strong>Agregar al carrito:</strong> Suma pomadas, ceras o aceites a tu <strong>Bolsa</strong> en la parte inferior.</li>
-                         <li><strong>Confirmar Pedido:</strong> No requiere pago en línea; solo deja tu nombre y teléfono para apartarlo y pagarlo al recoger.</li>
+                         <li><strong>Confirmar Pedido:</strong> No requiere pago en línea; solo confirma tus datos para apartarlo y pagarlo al recoger.</li>
                        </ul>`
             },
             'barberos': {
@@ -863,32 +949,32 @@
                        <ul>
                          <li><strong>1. Servicio y Barbero:</strong> Elige el corte o ritual y tu barbero de preferencia.</li>
                          <li><strong>2. Fecha y Hora:</strong> Selecciona el día y un horario disponible.</li>
-                         <li><strong>3. Tus Datos:</strong> Escribe el nombre con el que te llamaremos en sucursal y tu teléfono de contacto (10 dígitos).</li>
+                         <li><strong>3. Tus Datos:</strong> Verifica tu nombre y teléfono de contacto (máximo 3 citas activas simultáneas).</li>
                        </ul>`
             },
             'mi-cuenta': {
                 titulo: 'Tu Cuenta Unificada',
                 html: `<p>Consulta en un solo lugar todo lo que tienes reservado en sucursal:</p>
                        <ul>
-                         <li><strong>Citas y Productos:</strong> Si agendaste un corte y además apartaste productos, aquí ves la suma total.</li>
-                         <li><strong>Pago en Sucursal:</strong> No necesitas pagar por adelantado; liquida tu cuenta completa al llegar a tu cita.</li>
+                         <li><strong>WhatsApp Guardado:</strong> Registra tu teléfono de 10 dígitos para no volver a escribirlo.</li>
+                         <li><strong>Citas y Productos:</strong> Revisa la suma total unificada a liquidar al llegar a tu cita.</li>
                        </ul>`
             },
+            'terminos': {
+                titulo: 'Términos y Condiciones',
+                html: `<p>Consulta las reglas de reservación de citas, límite de 3 servicios activos, apartado de productos en sucursal y políticas de uso de cookies.</p>`
+            },
             'login': {
-                titulo: 'Acceso de Clientes y Administración',
-                html: `<p>Inicia sesión según tu perfil para continuar:</p>
-                       <ul>
-                         <li><strong>Clientes (Continuar con Google):</strong> Inicia sesión en un clic con tu cuenta de Google para agendar citas y apartar productos.</li>
-                         <li><strong>Personal Autorizado:</strong> Usa la pestaña de administración si cuentas con credenciales de sucursal.</li>
-                       </ul>`
+                titulo: 'Acceso de Clientes',
+                html: `<p>Inicia sesión en un clic con tu cuenta de Google para agendar citas, apartar productos y ver tu cuenta unificada.</p>`
             },
             'admin': {
                 titulo: 'Panel de Control de Sucursal',
                 html: `<p>Desde aquí administras toda la operación diaria de Eliel's Barber:</p>
                        <ul>
                          <li><strong>Caja / Cobro Unificado:</strong> Cobra juntos en un solo clic el corte y los productos apartados de un cliente.</li>
-                         <li><strong>Citas y Reportes:</strong> Confirma citas, márcalas como completadas y genera tu corte de caja imprimible.</li>
-                         <li><strong>Catálogo y Evidencias:</strong> Agrega o edita barberos, servicios, productos, fotos y horarios.</li>
+                         <li><strong>Inventario y Catálogo:</strong> Controla existencias de productos, barberos, servicios y galería.</li>
+                         <li><strong>Redes y Seguridad:</strong> Configura tus enlaces oficiales y actualiza tu correo y contraseña de administrador.</li>
                        </ul>`
             }
         };
@@ -903,6 +989,29 @@
 
         function cerrarAyuda() {
             document.getElementById('ebHelpModal').classList.remove('open');
+        }
+
+        function abrirConfirmacionSalida() {
+            const modal = document.getElementById('ebLogoutModal');
+            if (modal) modal.classList.add('open');
+        }
+
+        function cerrarConfirmacionSalida() {
+            const modal = document.getElementById('ebLogoutModal');
+            if (modal) modal.classList.remove('open');
+        }
+
+        // Gestión del banner de cookies
+        document.addEventListener('DOMContentLoaded', function () {
+            if (!document.cookie.split('; ').find(row => row.startsWith('eb_cookies_aceptadas='))) {
+                document.getElementById('ebCookieBanner').classList.add('show');
+            }
+        });
+
+        function aceptarCookies() {
+            const maxAge = 60 * 60 * 24 * 180; // 180 días
+            document.cookie = "eb_cookies_aceptadas=1; path=/; max-age=" + maxAge + "; SameSite=Lax";
+            document.getElementById('ebCookieBanner').classList.remove('show');
         }
     </script>
 </body>

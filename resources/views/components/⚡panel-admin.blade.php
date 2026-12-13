@@ -16,11 +16,14 @@ new class extends Component
     public $pestana = 'caja';
     public $mensaje = '';
 
-    // Campos de Horarios y Ubicación
+    // Campos de Horarios, Ubicación y Redes Sociales
     public $horario_semana = '';
     public $horario_domingo = '';
     public $direccion_sucursal = '';
     public $mapa_url = '';
+    public $red_facebook = '';
+    public $red_instagram = '';
+    public $red_tiktok = '';
 
     // Campos de Barbero
     public $barbero_nombre = '';
@@ -46,8 +49,12 @@ new class extends Component
 
     public function mount()
     {
-        if (session('errors') && session('errors')->hasAny(['evidencia_titulo', 'evidencia_imagen'])) {
-            $this->pestana = 'evidencias';
+        if (session('errors')) {
+            if (session('errors')->hasAny(['evidencia_titulo', 'evidencia_imagen'])) {
+                $this->pestana = 'evidencias';
+            } elseif (session('errors')->hasAny(['name', 'email', 'password_actual', 'password_nueva'])) {
+                $this->pestana = 'seguridad';
+            }
         }
 
         $hoy = now()->toDateString();
@@ -58,6 +65,9 @@ new class extends Component
         $this->horario_domingo = Configuracion::where('clave', 'horario_domingo')->value('valor') ?? '';
         $this->direccion_sucursal = Configuracion::where('clave', 'direccion_sucursal')->value('valor') ?? 'Calle Principal #123, Centro';
         $this->mapa_url = Configuracion::where('clave', 'mapa_url')->value('valor') ?? '';
+        $this->red_facebook = Configuracion::where('clave', 'red_facebook')->value('valor') ?? '';
+        $this->red_instagram = Configuracion::where('clave', 'red_instagram')->value('valor') ?? '';
+        $this->red_tiktok = Configuracion::where('clave', 'red_tiktok')->value('valor') ?? '';
     }
 
     public function cambiarPestana($nombre)
@@ -359,22 +369,33 @@ new class extends Component
         $this->mensaje = 'Fotografía eliminada de la galería.';
     }
 
-    // --- HORARIOS Y UBICACIÓN ---
+    // --- HORARIOS, UBICACIÓN Y REDES SOCIALES ---
     public function guardarHorarios()
     {
         $this->validate([
             'horario_semana' => 'required|string|max:200',
             'horario_domingo' => 'required|string|max:200',
             'direccion_sucursal' => 'required|string|max:255',
-            'mapa_url' => 'nullable|string|max:500',
+            'mapa_url' => 'nullable|url|max:500',
+            'red_facebook' => 'nullable|url|max:500',
+            'red_instagram' => 'nullable|url|max:500',
+            'red_tiktok' => 'nullable|url|max:500',
+        ], [
+            'mapa_url.url' => 'El enlace de Google Maps debe empezar con https://',
+            'red_facebook.url' => 'El enlace de Facebook debe empezar con https://',
+            'red_instagram.url' => 'El enlace de Instagram debe empezar con https://',
+            'red_tiktok.url' => 'El enlace de TikTok debe empezar con https://',
         ]);
 
         Configuracion::updateOrCreate(['clave' => 'horario_semana'], ['valor' => $this->horario_semana]);
         Configuracion::updateOrCreate(['clave' => 'horario_domingo'], ['valor' => $this->horario_domingo]);
         Configuracion::updateOrCreate(['clave' => 'direccion_sucursal'], ['valor' => $this->direccion_sucursal]);
         Configuracion::updateOrCreate(['clave' => 'mapa_url'], ['valor' => $this->mapa_url]);
+        Configuracion::updateOrCreate(['clave' => 'red_facebook'], ['valor' => $this->red_facebook]);
+        Configuracion::updateOrCreate(['clave' => 'red_instagram'], ['valor' => $this->red_instagram]);
+        Configuracion::updateOrCreate(['clave' => 'red_tiktok'], ['valor' => $this->red_tiktok]);
 
-        $this->mensaje = 'Horarios y ubicación actualizados en la página principal.';
+        $this->mensaje = 'Horarios, ubicación y enlaces de redes sociales actualizados.';
     }
 };
 ?>
@@ -390,7 +411,8 @@ new class extends Component
         <button type="button" wire:click="cambiarPestana('servicios')">Servicios</button>
         <button type="button" wire:click="cambiarPestana('productos')">Productos</button>
         <button type="button" wire:click="cambiarPestana('evidencias')">Evidencias / Cortes</button>
-        <button type="button" wire:click="cambiarPestana('horarios')">Horarios y Ubicación</button>
+        <button type="button" wire:click="cambiarPestana('horarios')">Horarios, Ubicación y Redes</button>
+        <button type="button" wire:click="cambiarPestana('seguridad')">Seguridad Admin</button>
     </nav>
 
     @if ($mensaje)
@@ -531,7 +553,7 @@ new class extends Component
                 .no-print,
                 .admin-tabs-nav,
                 .eb-help-fab,
-                .eb-help-float,
+                .eb-cookie-banner,
                 button,
                 fieldset {
                     display: none !important;
@@ -905,30 +927,95 @@ new class extends Component
         @endforelse
     @endif
 
-    {{-- PESTAÑA 6: HORARIOS Y UBICACIÓN --}}
+    {{-- PESTAÑA 6: HORARIOS, UBICACIÓN Y REDES SOCIALES --}}
     @if ($pestana === 'horarios')
-        <h3>Editar Horarios y Ubicación de la Barbería</h3>
+        <h3>Editar Horarios, Ubicación y Redes Sociales</h3>
+        @if ($errors->any())
+            <aside role="alert" style="margin-bottom: 1rem;">
+                <strong>{{ $errors->first() }}</strong>
+            </aside>
+        @endif
+
         <form wire:submit="guardarHorarios">
             <fieldset>
-                <legend>Información visible en la página de Inicio</legend>
+                <legend>Horarios y Ubicación en Inicio</legend>
                 <p>
                     <label>Horario entre semana:</label><br>
-                    <input type="text" wire:model="horario_semana" style="width: 100%; max-width: 450px;">
+                    <input type="text" wire:model="horario_semana" style="width: 100%; max-width: 480px;">
                 </p>
                 <p>
                     <label>Horario de domingo:</label><br>
-                    <input type="text" wire:model="horario_domingo" style="width: 100%; max-width: 450px;">
+                    <input type="text" wire:model="horario_domingo" style="width: 100%; max-width: 480px;">
                 </p>
                 <p>
                     <label>Dirección física de la sucursal:</label><br>
-                    <input type="text" wire:model="direccion_sucursal" placeholder="Ej. Calle 26 x 27 y 29, Centro, Motul" style="width: 100%; max-width: 450px;">
+                    <input type="text" wire:model="direccion_sucursal" placeholder="Ej. Calle 26 x 27 y 29, Centro, Motul" style="width: 100%; max-width: 480px;">
                 </p>
                 <p>
                     <label>Enlace de Google Maps (opcional):</label><br>
-                    <input type="url" wire:model="mapa_url" placeholder="https://maps.google.com/..." style="width: 100%; max-width: 450px;">
+                    <input type="url" wire:model="mapa_url" placeholder="https://maps.google.com/..." style="width: 100%; max-width: 480px;">
                 </p>
             </fieldset>
-            <button type="submit">Guardar Horarios y Ubicación</button>
+
+            <fieldset>
+                <legend>Enlaces Oficiales de Redes Sociales (Pie de Página)</legend>
+                <p>
+                    <label>Enlace de Facebook:</label><br>
+                    <input type="url" wire:model="red_facebook" placeholder="https://www.facebook.com/tu-barberia" style="width: 100%; max-width: 480px;">
+                </p>
+                <p>
+                    <label>Enlace de Instagram:</label><br>
+                    <input type="url" wire:model="red_instagram" placeholder="https://www.instagram.com/tu-barberia" style="width: 100%; max-width: 480px;">
+                </p>
+                <p>
+                    <label>Enlace de TikTok (opcional):</label><br>
+                    <input type="url" wire:model="red_tiktok" placeholder="https://www.tiktok.com/@tu-barberia" style="width: 100%; max-width: 480px;">
+                </p>
+            </fieldset>
+
+            <button type="submit">Guardar Configuración</button>
+        </form>
+    @endif
+
+    {{-- PESTAÑA 7: SEGURIDAD Y CREDENCIALES DEL ADMINISTRADOR --}}
+    @if ($pestana === 'seguridad')
+        <h3>Seguridad de la Cuenta Administradora</h3>
+        <p style="margin-bottom: 1.25rem; color: var(--ink-muted);">
+            Actualiza el correo electrónico de acceso y establece una contraseña segura de al menos 8 caracteres para reemplazar la cuenta base de prueba.
+        </p>
+
+        @if ($errors->any())
+            <aside role="alert" style="margin-bottom: 1.25rem; background: var(--coral); color: var(--white);">
+                <strong>{{ $errors->first() }}</strong>
+            </aside>
+        @endif
+
+        <form method="POST" action="{{ route('admin.seguridad') }}">
+            @csrf
+            <fieldset>
+                <legend>Credenciales Privadas del Administrador</legend>
+                <p>
+                    <label for="admin_name">Nombre del Administrador:</label><br>
+                    <input type="text" id="admin_name" name="name" value="{{ old('name', auth()->user()->name) }}" required>
+                </p>
+                <p>
+                    <label for="admin_email">Nuevo Correo Electrónico de Acceso:</label><br>
+                    <input type="email" id="admin_email" name="email" value="{{ old('email', auth()->user()->email) }}" required>
+                </p>
+                <p>
+                    <label for="password_actual">Contraseña Actual (obligatoria para confirmar):</label><br>
+                    <input type="password" id="password_actual" name="password_actual" required placeholder="Ingresa tu contraseña actual">
+                </p>
+                <p>
+                    <label for="password_nueva">Nueva Contraseña (opcional, mínimo 8 caracteres):</label><br>
+                    <input type="password" id="password_nueva" name="password_nueva" minlength="8" placeholder="Déjalo en blanco si no deseas cambiarla">
+                </p>
+                <p>
+                    <label for="password_nueva_confirmation">Confirmar Nueva Contraseña:</label><br>
+                    <input type="password" id="password_nueva_confirmation" name="password_nueva_confirmation" minlength="8" placeholder="Repite la nueva contraseña">
+                </p>
+            </fieldset>
+            <button type="submit" class="eb-cta-lime">ACTUALIZAR CREDENCIALES SEGURAS ✓</button>
         </form>
     @endif
 </div>
