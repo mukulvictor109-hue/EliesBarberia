@@ -69,6 +69,13 @@
         color: var(--ink-muted);
         margin: 0;
     }
+
+    .eb-terms-accept-box {
+        margin-top: 1.75rem;
+        padding: 1.35rem;
+        background: var(--bg-stone);
+        border: var(--border-hard);
+    }
 </style>
 
 <div class="eb-terms-wrap">
@@ -111,12 +118,40 @@
             </p>
         </div>
 
-        <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-            <span style="font-size: 0.78rem; color: var(--ink-muted); font-weight: 700; text-transform: uppercase;">
-                Eliel's Barber Shop · Última actualización: {{ date('Y') }}
-            </span>
-            <a href="{{ route('inicio') }}" class="eb-cta-lime">VOLVER AL INICIO ↗</a>
-        </div>
+        @auth
+            @if (is_null(auth()->user()->acepto_terminos_at))
+                <div class="eb-terms-accept-box">
+                    @if ($errors->any())
+                        <p style="color: var(--coral); font-weight: 700; margin-bottom: 0.75rem;">
+                            {{ $errors->first() }}
+                        </p>
+                    @endif
+
+                    <form method="POST" action="{{ route('terminos.aceptar') }}">
+                        @csrf
+                        <label style="display: flex; align-items: flex-start; gap: 0.65rem; cursor: pointer; text-transform: none; font-size: 0.92rem; margin-bottom: 1rem;">
+                            <input type="checkbox" name="acepto_terminos" value="1" required style="width: auto; margin-top: 0.25rem;">
+                            <span>He leído y acepto los <strong>Términos y Condiciones</strong> de Eliel's Barber Shop (este aviso solo se solicita una vez en tu cuenta).</span>
+                        </label>
+                        <button type="submit" class="eb-cta-lime">ACEPTAR Y CONTINUAR ↗</button>
+                    </form>
+                </div>
+            @else
+                <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                    <span class="duracion">
+                        ACEPTADOS EL {{ \Carbon\Carbon::parse(auth()->user()->acepto_terminos_at)->format('d/m/Y') }}
+                    </span>
+                    <a href="{{ route('inicio') }}" class="eb-cta-lime">VOLVER AL INICIO ↗</a>
+                </div>
+            @endif
+        @else
+            <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <span style="font-size: 0.78rem; color: var(--ink-muted); font-weight: 700; text-transform: uppercase;">
+                    Eliel's Barber Shop · Última actualización: {{ date('Y') }}
+                </span>
+                <a href="{{ route('inicio') }}" class="eb-cta-lime">VOLVER AL INICIO ↗</a>
+            </div>
+        @endauth
     </div>
 </div>
 @endsection

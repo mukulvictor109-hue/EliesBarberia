@@ -28,6 +28,26 @@ Route::get('/terminos', function () {
     return view('terminos');
 })->name('terminos');
 
+Route::post('/terminos/aceptar', function (Request $request) {
+    $request->validate([
+        'acepto_terminos' => 'accepted',
+    ], [
+        'acepto_terminos.accepted' => 'Debes marcar la casilla para aceptar los Términos y Condiciones.',
+    ]);
+
+    if (Auth::check()) {
+        Auth::user()->update([
+            'acepto_terminos_at' => now(),
+        ]);
+
+        if (empty(Auth::user()->telefono)) {
+            return redirect()->route('mi-cuenta')->with('mensaje', '¡Términos aceptados! Guarda tu número de WhatsApp (10 dígitos) para agilizar tus citas y pedidos.');
+        }
+    }
+
+    return redirect()->route('inicio')->with('mensaje', '¡Gracias! Has aceptado los Términos y Condiciones de Eliel\'s Barber Shop.');
+})->middleware('auth')->name('terminos.aceptar');
+
 Route::get('/servicios', function () {
     $servicios = Servicio::where('activo', true)->get();
     $productos = Producto::all();
@@ -277,6 +297,10 @@ Route::get('/auth/google/callback', function () {
 
     if ($user->role === 'admin' || $user->email === 'admin@elielsbarber.com') {
         return redirect()->route('admin');
+    }
+
+    if (is_null($user->acepto_terminos_at)) {
+        return redirect()->route('terminos')->with('mensaje', 'Antes de continuar, revisa y acepta los Términos y Condiciones (solo se pedirá una vez).');
     }
 
     if (empty($user->telefono)) {
