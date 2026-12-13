@@ -165,6 +165,28 @@ Route::post('/logout', function (Request $request) {
     return redirect()->route('inicio');
 })->name('logout');
 
+Route::post('/admin/servicios/{servicio}/foto', function (Request $request, Servicio $servicio) {
+    $request->validate([
+        'imagen' => 'required|image|max:10240',
+    ]);
+
+    $rutaImagen = $request->file('imagen')->store('servicios', 'public');
+    $servicio->update(['imagen' => $rutaImagen]);
+
+    return back()->with('mensaje_exito', 'Foto del servicio actualizada correctamente.');
+})->name('admin.servicios.foto')->middleware('auth');
+
+Route::post('/admin/productos/{producto}/foto', function (Request $request, Producto $producto) {
+    $request->validate([
+        'imagen' => 'required|image|max:10240',
+    ]);
+
+    $rutaImagen = $request->file('imagen')->store('productos', 'public');
+    $producto->update(['imagen' => $rutaImagen]);
+
+    return back()->with('mensaje_exito', 'Foto del producto actualizada correctamente.');
+})->name('admin.productos.foto')->middleware('auth');
+
 Route::get('/admin', function () {
     if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
         return redirect()->route('inicio');

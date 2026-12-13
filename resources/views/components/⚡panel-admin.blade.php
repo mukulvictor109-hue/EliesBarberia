@@ -4,16 +4,14 @@ use App\Models\Barbero;
 use App\Models\Cita;
 use App\Models\Configuracion;
 use App\Models\Evidencia;
+use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Servicio;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 new class extends Component
 {
-    use WithFileUploads;
-
     public $pestana = 'citas';
     public $mensaje = '';
 
@@ -39,13 +37,20 @@ new class extends Component
     public $producto_nombre = '';
     public $producto_precio = '';
     public $producto_disponible = true;
-    public $producto_imagen;
+
+    // Filtros de Reporte de Ventas
+    public $reporte_inicio = '';
+    public $reporte_fin = '';
 
     public function mount()
     {
-        if (session('mensaje_exito') || (session('errors') && session('errors')->hasAny(['evidencia_titulo', 'evidencia_imagen']))) {
+        if (session('errors') && session('errors')->hasAny(['evidencia_titulo', 'evidencia_imagen'])) {
             $this->pestana = 'evidencias';
         }
+
+        $hoy = now()->toDateString();
+        $this->reporte_inicio = $hoy;
+        $this->reporte_fin = $hoy;
 
         $this->horario_semana = Configuracion::where('clave', 'horario_semana')->value('valor') ?? '';
         $this->horario_domingo = Configuracion::where('clave', 'horario_domingo')->value('valor') ?? '';
@@ -57,6 +62,19 @@ new class extends Component
     {
         $this->pestana = $nombre;
         $this->mensaje = '';
+    }
+
+    public function filtrarHoy()
+    {
+        $hoy = now()->toDateString();
+        $this->reporte_inicio = $hoy;
+        $this->reporte_fin = $hoy;
+    }
+
+    public function filtrarMes()
+    {
+        $this->reporte_inicio = now()->startOfMonth()->toDateString();
+        $this->reporte_fin = now()->endOfMonth()->toDateString();
     }
 
     // --- CITAS ---
@@ -79,6 +97,28 @@ new class extends Component
     {
         Cita::destroy($id);
         $this->mensaje = 'Cita eliminada.';
+    }
+
+    // --- REPORTES DE VENTAS ---
+    #[Computed]
+    public function citasCompletadasReporte()
+    {
+        return Cita::with(['barbero', 'servicio'])
+            ->where('estado', 'completada')
+            ->whereBetween('fecha', [$this->reporte_inicio, $this->reporte_fin])
+            ->orderBy('fecha', 'desc')
+            ->orderBy('hora', 'asc')
+            ->get();
+    }
+
+    #[Computed]
+    public function pedidosEntregadosReporte()
+    {
+        return Pedido::where('estado', 'Entregado')
+            ->whereDate('created_at', '>=', $this->reporte_inicio)
+            ->whereDate('created_at', '<=', $this->reporte_fin)
+            ->latest()
+            ->get();
     }
 
     // --- BARBEROS ---
@@ -147,7 +187,7 @@ new class extends Component
 
         $this->reset(['servicio_nombre', 'servicio_descripcion', 'servicio_precio']);
         $this->servicio_duracion = 30;
-        $this->mensaje = 'Servicio agregado al catálogo.';
+        $this->mensaje = 'Servicio agregado al catálogo. Ahora puedes subirle su foto abajo.';
     }
 
     public function toggleServicio($id)
@@ -174,24 +214,17 @@ new class extends Component
         $this->validate([
             'producto_nombre' => 'required|string|max:100',
             'producto_precio' => 'required|numeric|min:0',
-            'producto_imagen' => 'nullable|image|max:2048',
         ]);
-
-        $rutaImagen = null;
-        if ($this->producto_imagen) {
-            $rutaImagen = $this->producto_imagen->store('productos', 'public');
-        }
 
         Producto::create([
             'nombre' => $this->producto_nombre,
             'precio' => $this->producto_precio,
             'disponible' => (bool) $this->producto_disponible,
-            'imagen' => $rutaImagen,
         ]);
 
-        $this->reset(['producto_nombre', 'producto_precio', 'producto_imagen']);
+        $this->reset(['producto_nombre', 'producto_precio']);
         $this->producto_disponible = true;
-        $this->mensaje = 'Producto publicado en la tienda.';
+        $this->mensaje = 'Producto publicado. Ahora puedes subirle su foto abajo.';
     }
 
     public function toggleProducto($id)
@@ -240,8 +273,9 @@ new class extends Component
 ?>
 
 <div>
-    <nav style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    <nav class="admin-tabs-nav" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
         <button type="button" wire:click="cambiarPestana('citas')">Citas ({{ $this->citas->count() }})</button>
+        <button type="button" wire:click="cambiarPestana('reportes')" style="background-color: var(--lime); color: var(--ink-black);">Reporte de Ventas</button>
         <button type="button" wire:click="cambiarPestana('barberos')">Barberos</button>
         <button type="button" wire:click="cambiarPestana('servicios')">Servicios</button>
         <button type="button" wire:click="cambiarPestana('productos')">Productos</button>
@@ -250,8 +284,20 @@ new class extends Component
     </nav>
 
     @if ($mensaje)
-        <aside role="alert" style="margin-bottom: 1.5rem;">
+        <aside role="alert" class="no-print" style="margin-bottom: 1.5rem;">
             <strong>{{ $mensaje }}</strong>
+        </aside>
+    @endif
+
+    @if (session('mensaje_exito'))
+        <aside role="alert" class="no-print" style="margin-bottom: 1.5rem;">
+            <strong>{{ session('mensaje_exito') }}</strong>
+        </aside>
+    @endif
+
+    @if ($errors->has('imagen'))
+        <aside role="alert" class="no-print" style="margin-bottom: 1.5rem;">
+            <strong>{{ $errors->first('imagen') }}</strong>
         </aside>
     @endif
 
@@ -280,6 +326,213 @@ new class extends Component
         @empty
             <p>Aún no hay citas registradas.</p>
         @endforelse
+    @endif
+
+    {{-- PESTAÑA NUEVA: REPORTE DE VENTAS Y CORTE DE CAJA --}}
+    @if ($pestana === 'reportes')
+        @php
+            $cortesRealizados = $this->citasCompletadasReporte;
+            $ventasProductos = $this->pedidosEntregadosReporte;
+
+            $totalCortes = $cortesRealizados->sum(fn($c) => $c->servicio->precio ?? 0);
+            $totalProductos = $ventasProductos->sum('total');
+            $granTotal = $totalCortes + $totalProductos;
+        @endphp
+
+        <style>
+            .print-only-header {
+                display: none;
+            }
+
+            @media print {
+                @page {
+                    size: letter portrait;
+                    margin: 1.2cm;
+                }
+
+                body {
+                    background: #FFFFFF !important;
+                    color: #111111 !important;
+                    font-size: 11pt !important;
+                }
+
+                header,
+                footer,
+                .no-print,
+                .admin-tabs-nav,
+                .eb-help-float,
+                button,
+                fieldset {
+                    display: none !important;
+                }
+
+                .print-only-header {
+                    display: flex !important;
+                    justify-content: space-between;
+                    align-items: flex-end;
+                    border-bottom: 3px solid #111111;
+                    padding-bottom: 0.75rem;
+                    margin-bottom: 1.25rem;
+                }
+
+                .print-only-header h2 {
+                    margin: 0;
+                    font-size: 16pt;
+                    letter-spacing: -0.02em;
+                }
+
+                .print-only-header p {
+                    margin: 0.2rem 0 0;
+                    font-size: 9pt;
+                    color: #55544F;
+                }
+
+                .reporte-kpis {
+                    display: grid !important;
+                    grid-template-columns: repeat(3, 1fr) !important;
+                    gap: 0.75rem !important;
+                    margin-bottom: 1.5rem !important;
+                    break-inside: avoid;
+                }
+
+                .reporte-kpis article {
+                    border: 1.5px solid #111111 !important;
+                    padding: 0.85rem !important;
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }
+
+                table {
+                    width: 100% !important;
+                    border-collapse: collapse !important;
+                    overflow: visible !important;
+                    font-size: 9.5pt !important;
+                    margin-bottom: 1.25rem !important;
+                }
+
+                th, td {
+                    border: 1px solid #111111 !important;
+                    padding: 0.45rem 0.6rem !important;
+                    white-space: normal !important;
+                }
+
+                tr, h4 {
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+            }
+        </style>
+
+        {{-- ENCABEZADO EXCLUSIVO PARA IMPRESIÓN / PDF --}}
+        <div class="print-only-header">
+            <div>
+                <h2>ELIEL'S BARBER SHOP — CORTE DE CAJA</h2>
+                <p>Periodo consultado: <strong>{{ \Carbon\Carbon::parse($reporte_inicio)->format('d/m/Y') }}</strong> al <strong>{{ \Carbon\Carbon::parse($reporte_fin)->format('d/m/Y') }}</strong></p>
+            </div>
+            <div style="text-align: right;">
+                <p>Generado: {{ now()->format('d/m/Y h:i A') }}</p>
+                <p>Responsable: {{ auth()->user()->name }}</p>
+            </div>
+        </div>
+
+        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+            <h3 style="margin: 0;">Registro y Reporte de Ventas</h3>
+            <button type="button" onclick="window.print()" class="eb-cta-lime">IMPRIMIR / GUARDAR PDF ↗</button>
+        </div>
+
+        <fieldset style="background: var(--white); margin-bottom: 1.5rem;">
+            <legend>Filtrar periodo del reporte</legend>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+                <div>
+                    <label><strong>Desde:</strong></label><br>
+                    <input type="date" wire:model.live="reporte_inicio">
+                </div>
+                <div>
+                    <label><strong>Hasta:</strong></label><br>
+                    <input type="date" wire:model.live="reporte_fin">
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" wire:click="filtrarHoy">Solo Hoy</button>
+                    <button type="button" wire:click="filtrarMes">Todo este Mes</button>
+                </div>
+            </div>
+        </fieldset>
+
+        {{-- TARJETAS DE RESUMEN --}}
+        <div class="reporte-kpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+            <article style="margin: 0; background: var(--white);">
+                <small style="text-transform: uppercase; font-weight: 700; color: var(--ink-muted);">Servicios Completados ({{ $cortesRealizados->count() }})</small>
+                <h3 style="font-size: 1.75rem; margin-top: 0.35rem;">${{ number_format($totalCortes, 2) }} MXN</h3>
+            </article>
+
+            <article style="margin: 0; background: var(--white);">
+                <small style="text-transform: uppercase; font-weight: 700; color: var(--ink-muted);">Productos Entregados ({{ $ventasProductos->count() }})</small>
+                <h3 style="font-size: 1.75rem; margin-top: 0.35rem;">${{ number_format($totalProductos, 2) }} MXN</h3>
+            </article>
+
+            <article style="margin: 0; background: var(--ink-black); color: var(--white);">
+                <small style="text-transform: uppercase; font-weight: 700; color: var(--lime);">Ingreso Total del Periodo</small>
+                <h3 style="font-size: 1.75rem; margin-top: 0.35rem; color: var(--lime);">${{ number_format($granTotal, 2) }} MXN</h3>
+            </article>
+        </div>
+
+        {{-- TABLA 1: CORTES REALIZADOS --}}
+        <h4>1. Cortes y Servicios Realizados (Estado: Completada)</h4>
+        @if ($cortesRealizados->count() > 0)
+            <table style="margin-bottom: 2rem;">
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Hora</th>
+                        <th>Cliente</th>
+                        <th>Barbero</th>
+                        <th>Servicio</th>
+                        <th>Importe</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($cortesRealizados as $corte)
+                        <tr>
+                            <td>{{ $corte->fecha }}</td>
+                            <td>{{ \Carbon\Carbon::parse($corte->hora)->format('h:i A') }}</td>
+                            <td>{{ $corte->cliente_nombre }}</td>
+                            <td>{{ $corte->barbero->nombre ?? 'N/A' }}</td>
+                            <td>{{ $corte->servicio->nombre ?? 'N/A' }}</td>
+                            <td><strong>${{ number_format($corte->servicio->precio ?? 0, 2) }} MXN</strong></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @else
+            <p style="margin-bottom: 2rem;">No hay cortes marcados como <strong>Completada</strong> en estas fechas.</p>
+        @endif
+
+        {{-- TABLA 2: PRODUCTOS VENDIDOS --}}
+        <h4>2. Productos Vendidos en Sucursal (Estado: Entregado)</h4>
+        @if ($ventasProductos->count() > 0)
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha de Registro</th>
+                        <th>Cliente</th>
+                        <th>Detalle de Productos</th>
+                        <th>Total Cobrado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($ventasProductos as $venta)
+                        <tr>
+                            <td>{{ $venta->created_at->format('d/m/Y h:i A') }}</td>
+                            <td>{{ $venta->cliente_nombre }}</td>
+                            <td>{{ $venta->detalle_productos }}</td>
+                            <td><strong>${{ number_format($venta->total, 2) }} MXN</strong></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @else
+            <p>No hay pedidos de productos marcados como <strong>Entregado</strong> en estas fechas.</p>
+        @endif
     @endif
 
     {{-- PESTAÑA 2: BARBEROS --}}
@@ -353,6 +606,16 @@ new class extends Component
             <article>
                 <h4>{{ $servicio->nombre }} — ${{ number_format($servicio->precio, 2) }} MXN ({{ $servicio->duracion_minutos }} min)</h4>
                 <p>{{ $servicio->descripcion }}</p>
+                @if ($servicio->imagen)
+                    <p><img src="{{ asset('storage/' . $servicio->imagen) }}" alt="{{ $servicio->nombre }}" style="max-width: 140px; border: 2px solid #000;"></p>
+                @endif
+
+                <form method="POST" action="{{ route('admin.servicios.foto', $servicio) }}" enctype="multipart/form-data" style="margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                    @csrf
+                    <input type="file" name="imagen" accept="image/*" required>
+                    <button type="submit">Guardar Foto</button>
+                </form>
+
                 <p>Estado: <strong>{{ $servicio->activo ? 'Visible' : 'Oculto' }}</strong></p>
                 <button type="button" wire:click="toggleServicio({{ $servicio->id }})">
                     {{ $servicio->activo ? 'Ocultar' : 'Mostrar' }}
@@ -377,10 +640,6 @@ new class extends Component
                     <input type="number" step="0.01" wire:model="producto_precio" placeholder="190">
                 </p>
                 <p>
-                    <label>Foto del producto (opcional):</label><br>
-                    <input type="file" wire:model="producto_imagen" accept="image/*">
-                </p>
-                <p>
                     <label>
                         <input type="checkbox" wire:model="producto_disponible"> Disponible en tienda
                     </label>
@@ -396,6 +655,13 @@ new class extends Component
                 @if ($producto->imagen)
                     <p><img src="{{ asset('storage/' . $producto->imagen) }}" alt="{{ $producto->nombre }}" style="max-width: 120px; border: 2px solid #000;"></p>
                 @endif
+
+                <form method="POST" action="{{ route('admin.productos.foto', $producto) }}" enctype="multipart/form-data" style="margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                    @csrf
+                    <input type="file" name="imagen" accept="image/*" required>
+                    <button type="submit">Guardar Foto</button>
+                </form>
+
                 <p>Estado: <strong>{{ $producto->disponible ? 'Disponible' : 'Agotado' }}</strong></p>
                 <button type="button" wire:click="toggleProducto({{ $producto->id }})">
                     Cambiar disponibilidad
@@ -408,12 +674,6 @@ new class extends Component
     {{-- PESTAÑA 5: EVIDENCIAS / GALERÍA DE CORTES --}}
     @if ($pestana === 'evidencias')
         <h3>Subir Evidencia de Corte</h3>
-        @if (session('mensaje_exito'))
-            <aside role="alert" style="margin-bottom: 1rem;">
-                <strong>{{ session('mensaje_exito') }}</strong>
-            </aside>
-        @endif
-
         <form method="POST" action="{{ route('admin.evidencias') }}" enctype="multipart/form-data" style="margin-bottom: 2rem;">
             @csrf
             <fieldset>
