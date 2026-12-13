@@ -674,6 +674,7 @@
         foreach ($carritoNav as $itemNav) {
             $cantidadBolsa += $itemNav['cantidad'];
         }
+        $esAdminNav = Auth::check() && (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin');
     @endphp
 
     <header class="eb-navbar">
@@ -696,7 +697,7 @@
                 <li><a href="{{ route('barberos') }}" class="{{ request()->routeIs('barberos') ? 'active' : '' }}">Barberos</a></li>
 
                 @auth
-                    @if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin')
+                    @if ($esAdminNav)
                         <li><a href="{{ route('admin') }}" class="{{ request()->routeIs('admin') ? 'active' : '' }}">Panel Admin</a></li>
                     @endif
                 @else
@@ -719,13 +720,19 @@
                     </form>
                 @endauth
 
-                <a href="{{ route('servicios') }}#carrito" class="eb-bag-btn" title="Ver productos apartados">
-                    BOLSA <span class="eb-bag-count">{{ str_pad($cantidadBolsa, 2, '0', STR_PAD_LEFT) }}</span>
-                </a>
+                @if ($esAdminNav)
+                    <a href="{{ route('admin') }}" class="eb-cta-lime">
+                        PANEL ADMIN ↗
+                    </a>
+                @else
+                    <a href="{{ route('servicios') }}#carrito" class="eb-bag-btn" title="Ver productos apartados">
+                        BOLSA <span class="eb-bag-count">{{ str_pad($cantidadBolsa, 2, '0', STR_PAD_LEFT) }}</span>
+                    </a>
 
-                <a href="{{ route('citas') }}" class="eb-cta-lime">
-                    AGENDAR ↗
-                </a>
+                    <a href="{{ route('citas') }}" class="eb-cta-lime">
+                        AGENDAR ↗
+                    </a>
+                @endif
             </div>
         </div>
     </header>
@@ -784,16 +791,22 @@
                     <li><a href="{{ route('servicios') }}">Servicios</a></li>
                     <li><a href="{{ route('barberos') }}">Barberos</a></li>
                     <li><a href="{{ route('servicios') }}#productos">Productos</a></li>
-                    <li><a href="{{ route('citas') }}">Agendar Cita</a></li>
+                    @if (!$esAdminNav)
+                        <li><a href="{{ route('citas') }}">Agendar Cita</a></li>
+                    @endif
                 </ul>
             </div>
 
             <div>
                 <h4>Acceso</h4>
                 <ul>
-                    <li><a href="{{ route('login') }}">Iniciar Sesión</a></li>
-                    <li><a href="{{ route('google.login') }}">Continuar con Google</a></li>
-                    <li><a href="{{ route('servicios') }}#carrito">Mi Bolsa de Apartados</a></li>
+                    @if ($esAdminNav)
+                        <li><a href="{{ route('admin') }}">Panel de Administración</a></li>
+                    @else
+                        <li><a href="{{ route('login') }}">Iniciar Sesión</a></li>
+                        <li><a href="{{ route('google.login') }}">Continuar con Google</a></li>
+                        <li><a href="{{ route('servicios') }}#carrito">Mi Bolsa de Apartados</a></li>
+                    @endif
                 </ul>
             </div>
 
@@ -848,24 +861,24 @@
                        <ul>
                          <li><strong>1. Servicio y Barbero:</strong> Elige el corte o ritual y tu barbero de preferencia.</li>
                          <li><strong>2. Fecha y Hora:</strong> Selecciona el día y un horario disponible.</li>
-                         <li><strong>3. Tus Datos:</strong> Escribe el nombre con el que te llamaremos en sucursal y tu teléfono de contacto.</li>
+                         <li><strong>3. Tus Datos:</strong> Escribe el nombre con el que te llamaremos en sucursal y tu teléfono de contacto (10 dígitos).</li>
                        </ul>`
             },
             'login': {
-                titulo: 'Acceso Rápido y Administración',
-                html: `<p>El sistema cuenta con dos tipos de acceso según tu perfil:</p>
+                titulo: 'Acceso de Clientes y Administración',
+                html: `<p>Inicia sesión según tu perfil para continuar:</p>
                        <ul>
-                         <li><strong>Clientes (Continuar con Google):</strong> Inicia sesión en un clic con tu cuenta de Gmail para agilizar tus apartados de productos.</li>
-                         <li><strong>Administrador:</strong> Acceso exclusivo con correo y contraseña autorizados para gestionar citas, catálogo y pedidos.</li>
+                         <li><strong>Clientes (Continuar con Google):</strong> Inicia sesión en un clic con tu cuenta de Google para agendar citas y apartar productos.</li>
+                         <li><strong>Personal Autorizado:</strong> Usa la pestaña de administración si cuentas con credenciales de sucursal.</li>
                        </ul>`
             },
             'admin': {
                 titulo: 'Panel de Control de Sucursal',
                 html: `<p>Desde aquí administras toda la operación diaria de Eliel's Barber:</p>
                        <ul>
-                         <li><strong>Citas:</strong> Confirma, marca como completadas o cancela las reservas de los clientes.</li>
-                         <li><strong>Catálogo y Evidencias:</strong> Agrega o edita barberos, servicios, productos y fotos de la galería.</li>
-                         <li><strong>Pedidos Apartados:</strong> Revisa los productos solicitados en línea y márcalos como <em>Entregado</em> cuando el cliente pase a recogerlos.</li>
+                         <li><strong>Citas y Reportes:</strong> Confirma citas, márcalas como completadas y genera tu corte de caja imprimible.</li>
+                         <li><strong>Catálogo y Evidencias:</strong> Agrega o edita barberos, servicios, productos, fotos y horarios.</li>
+                         <li><strong>Pedidos Apartados:</strong> Marca los pedidos como <em>Entregado</em> cuando el cliente pase a recogerlos.</li>
                        </ul>`
             }
         };
