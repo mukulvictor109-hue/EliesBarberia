@@ -9,6 +9,7 @@
     foreach ($carrito as $item) {
         $totalCarrito += $item['precio'] * $item['cantidad'];
     }
+    $esAdmin = auth()->check() && (auth()->user()->email === 'admin@elielsbarber.com' || auth()->user()->role === 'admin');
 @endphp
 
 <style>
@@ -385,7 +386,9 @@
                         <div class="eb-ritual-footer">
                             <span class="eb-ritual-time">{{ $servicio->duracion_minutos }} MIN</span>
                             <span class="eb-ritual-price">${{ number_format($servicio->precio, 0) }} MXN</span>
-                            <a href="{{ route('citas', ['servicio' => $servicio->id]) }}" class="eb-arrow-btn" title="Reservar este servicio">↗</a>
+                            @if (!$esAdmin)
+                                <a href="{{ route('citas', ['servicio' => $servicio->id]) }}" class="eb-arrow-btn" title="Reservar este servicio">↗</a>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -456,7 +459,17 @@
                             <span class="eb-product-price">${{ number_format($producto->precio, 0) }}</span>
                         </div>
 
-                        @if ($producto->disponible)
+                        @if ($esAdmin)
+                            <div class="eb-product-add-btn" style="background: #2b2b28; cursor: default;">
+                                <span>VISTA DE ADMINISTRADOR</span>
+                                <span>●</span>
+                            </div>
+                        @elseif (!$producto->disponible)
+                            <div class="eb-product-add-btn" style="background: #7c7b76; cursor: not-allowed;">
+                                <span>NO DISPONIBLE</span>
+                                <span>✕</span>
+                            </div>
+                        @elseif (auth()->check())
                             <form method="POST" action="{{ route('carrito.agregar', $producto) }}" style="margin: 0;">
                                 @csrf
                                 <button type="submit" class="eb-product-add-btn">
@@ -465,10 +478,10 @@
                                 </button>
                             </form>
                         @else
-                            <div class="eb-product-add-btn" style="background: #7c7b76; cursor: not-allowed;">
-                                <span>NO DISPONIBLE</span>
-                                <span>✕</span>
-                            </div>
+                            <a href="{{ route('login') }}" class="eb-product-add-btn" style="text-decoration: none;">
+                                <span>INICIA SESIÓN PARA APARTAR</span>
+                                <span>→</span>
+                            </a>
                         @endif
                     </div>
                 @endforeach
@@ -479,7 +492,8 @@
     </div>
 </div>
 
-<!-- 3. BOLSA DE APARTADOS (CARRITO DE COMPRAS) -->
+<!-- 3. BOLSA DE APARTADOS (CARRITO DE COMPRAS SOLO PARA CLIENTES) -->
+@if (!$esAdmin)
 <div class="eb-page-wrap" id="carrito">
     <div class="eb-head-row">
         <div>
@@ -492,81 +506,89 @@
     </div>
 
     <div class="eb-bag-box">
-        @if (count($carrito) > 0)
-            <div class="eb-bag-grid">
-                <div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Producto</th>
-                                <th>Precio</th>
-                                <th>Cant.</th>
-                                <th>Subtotal</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($carrito as $id => $item)
+        @guest
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <p style="font-size: 1rem; margin: 0;">Inicia sesión con tu cuenta de cliente para apartar productos y recogerlos en sucursal.</p>
+                <a href="{{ route('login') }}" class="eb-cta-lime" style="text-decoration: none;">INICIAR SESIÓN ↗</a>
+            </div>
+        @else
+            @if (count($carrito) > 0)
+                <div class="eb-bag-grid">
+                    <div>
+                        <table>
+                            <thead>
                                 <tr>
-                                    <td><strong>{{ $item['nombre'] }}</strong></td>
-                                    <td>${{ number_format($item['precio'], 2) }}</td>
-                                    <td>{{ $item['cantidad'] }}</td>
-                                    <td><strong>${{ number_format($item['precio'] * $item['cantidad'], 2) }}</strong></td>
-                                    <td>
-                                        <form method="POST" action="{{ route('carrito.eliminar', $id) }}" style="margin: 0;">
-                                            @csrf
-                                            <button type="submit" style="padding: 0.4rem 0.7rem; font-size: 0.7rem;">Quitar</button>
-                                        </form>
-                                    </td>
+                                    <th>Producto</th>
+                                    <th>Precio</th>
+                                    <th>Cant.</th>
+                                    <th>Subtotal</th>
+                                    <th></th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                @foreach ($carrito as $id => $item)
+                                    <tr>
+                                        <td><strong>{{ $item['nombre'] }}</strong></td>
+                                        <td>${{ number_format($item['precio'], 2) }}</td>
+                                        <td>{{ $item['cantidad'] }}</td>
+                                        <td><strong>${{ number_format($item['precio'] * $item['cantidad'], 2) }}</strong></td>
+                                        <td>
+                                            <form method="POST" action="{{ route('carrito.eliminar', $id) }}" style="margin: 0;">
+                                                @csrf
+                                                <button type="submit" style="padding: 0.4rem 0.7rem; font-size: 0.7rem;">Quitar</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
 
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 1rem;">
-                        <p style="font-size: 1.15rem;">
-                            <strong>Total a pagar en sucursal: ${{ number_format($totalCarrito, 2) }} MXN</strong>
-                        </p>
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 1rem;">
+                            <p style="font-size: 1.15rem;">
+                                <strong>Total a pagar en sucursal: ${{ number_format($totalCarrito, 2) }} MXN</strong>
+                            </p>
 
-                        <form method="POST" action="{{ route('carrito.vaciar') }}" style="margin: 0;">
+                            <form method="POST" action="{{ route('carrito.vaciar') }}" style="margin: 0;">
+                                @csrf
+                                <button type="submit" style="background: var(--coral); color: #fff;">Vaciar bolsa</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div>
+                        @if ($errors->any())
+                            <aside role="alert" style="margin-top: 0;">
+                                <strong>{{ $errors->first() }}</strong>
+                            </aside>
+                        @endif
+
+                        <form method="POST" action="{{ route('carrito.confirmar') }}">
                             @csrf
-                            <button type="submit" style="background: var(--coral); color: #fff;">Vaciar bolsa</button>
+                            <fieldset style="margin: 0; background: var(--bg-stone);">
+                                <legend>Confirmar apartado</legend>
+
+                                <p style="margin-bottom: 1rem;">
+                                    <label for="cliente_nombre">Nombre completo:</label><br>
+                                    <input type="text" id="cliente_nombre" name="cliente_nombre" value="{{ old('cliente_nombre', Auth::user()?->name) }}" required placeholder="Tu nombre">
+                                </p>
+
+                                <p style="margin-bottom: 1.25rem;">
+                                    <label for="cliente_telefono">Teléfono / WhatsApp (10 dígitos):</label><br>
+                                    <input type="tel" id="cliente_telefono" name="cliente_telefono" value="{{ old('cliente_telefono') }}" required maxlength="10" minlength="10" pattern="[0-9]{10}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="10 dígitos (Ej. 9911234567)">
+                                </p>
+
+                                <button type="submit" class="eb-cta-lime" style="width: 100%; justify-content: center;">
+                                    CONFIRMAR PEDIDO ↗
+                                </button>
+                            </fieldset>
                         </form>
                     </div>
                 </div>
-
-                <div>
-                    @if ($errors->any())
-                        <aside role="alert" style="margin-top: 0;">
-                            <strong>{{ $errors->first() }}</strong>
-                        </aside>
-                    @endif
-
-                    <form method="POST" action="{{ route('carrito.confirmar') }}">
-                        @csrf
-                        <fieldset style="margin: 0; background: var(--bg-stone);">
-                            <legend>Confirmar apartado</legend>
-
-                            <p style="margin-bottom: 1rem;">
-                                <label for="cliente_nombre">Nombre completo:</label><br>
-                                <input type="text" id="cliente_nombre" name="cliente_nombre" value="{{ old('cliente_nombre', Auth::user()?->name) }}" required placeholder="Tu nombre">
-                            </p>
-
-                            <p style="margin-bottom: 1.25rem;">
-                                <label for="cliente_telefono">Teléfono / WhatsApp:</label><br>
-                                <input type="tel" id="cliente_telefono" name="cliente_telefono" value="{{ old('cliente_telefono') }}" required placeholder="Ej. 991 123 4567">
-                            </p>
-
-                            <button type="submit" class="eb-cta-lime" style="width: 100%; justify-content: center;">
-                                CONFIRMAR PEDIDO ↗
-                            </button>
-                        </fieldset>
-                    </form>
-                </div>
-            </div>
-        @else
-            <p style="font-size: 1rem;">Tu bolsa está vacía. Selecciona <strong>Añadir a la bolsa +</strong> en cualquiera de los productos de arriba para apartarlo.</p>
-        @endif
+            @else
+                <p style="font-size: 1rem;">Tu bolsa está vacía. Selecciona <strong>Añadir a la bolsa +</strong> en cualquiera de los productos de arriba para apartarlo.</p>
+            @endif
+        @endguest
     </div>
 </div>
+@endif
 @endsection

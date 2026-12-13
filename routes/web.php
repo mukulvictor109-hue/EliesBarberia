@@ -35,81 +35,98 @@ Route::get('/barberos', function () {
     return view('barberos', compact('barberos'));
 })->name('barberos');
 
+// Citas: solo clientes autenticados (el admin es redirigido a su panel)
 Route::get('/citas', function () {
+    if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+        return redirect()->route('admin')->with('mensaje_exito', 'Como administrador gestionas las citas desde tu panel.');
+    }
+
     return view('citas');
-})->name('citas');
+})->name('citas')->middleware('auth');
 
-// Carrito de compras (Sesión) y confirmación de pedidos
-Route::post('/carrito/agregar/{producto}', function (Producto $producto) {
-    $carrito = session()->get('carrito', []);
+// Carrito de compras: solo clientes autenticados
+Route::middleware('auth')->group(function () {
+    Route::post('/carrito/agregar/{producto}', function (Producto $producto) {
+        if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+            return redirect()->route('admin')->with('mensaje_exito', 'La cuenta de administrador no realiza compras.');
+        }
 
-    if (isset($carrito[$producto->id])) {
-        $carrito[$producto->id]['cantidad']++;
-    } else {
-        $carrito[$producto->id] = [
-            'nombre' => $producto->nombre,
-            'precio' => $producto->precio,
-            'cantidad' => 1,
-        ];
-    }
+        $carrito = session()->get('carrito', []);
 
-    session()->put('carrito', $carrito);
+        if (isset($carrito[$producto->id])) {
+            $carrito[$producto->id]['cantidad']++;
+        } else {
+            $carrito[$producto->id] = [
+                'nombre' => $producto->nombre,
+                'precio' => $producto->precio,
+                'cantidad' => 1,
+            ];
+        }
 
-    return back()->with('mensaje', "Se agregó \"{$producto->nombre}\" al carrito.");
-})->name('carrito.agregar');
-
-Route::post('/carrito/eliminar/{id}', function ($id) {
-    $carrito = session()->get('carrito', []);
-
-    if (isset($carrito[$id])) {
-        unset($carrito[$id]);
         session()->put('carrito', $carrito);
-    }
 
-    return back()->with('mensaje', 'Producto eliminado del carrito.');
-})->name('carrito.eliminar');
+        return back()->with('mensaje', "Se agregó \"{$producto->nombre}\" al carrito.");
+    })->name('carrito.agregar');
 
-Route::post('/carrito/vaciar', function () {
-    session()->forget('carrito');
+    Route::post('/carrito/eliminar/{id}', function ($id) {
+        $carrito = session()->get('carrito', []);
 
-    return back()->with('mensaje', 'Se vació el carrito.');
-})->name('carrito.vaciar');
+        if (isset($carrito[$id])) {
+            unset($carrito[$id]);
+            session()->put('carrito', $carrito);
+        }
 
-Route::post('/carrito/confirmar', function (Request $request) {
-    $carrito = session()->get('carrito', []);
+        return back()->with('mensaje', 'Producto eliminado del carrito.');
+    })->name('carrito.eliminar');
 
-    if (empty($carrito)) {
-        return back()->with('mensaje', 'Tu carrito está vacío.');
-    }
+    Route::post('/carrito/vaciar', function () {
+        session()->forget('carrito');
 
-    $request->validate([
-        'cliente_nombre' => 'required|string|max:120',
-        'cliente_telefono' => 'required|string|max:25',
-    ]);
+        return back()->with('mensaje', 'Se vació el carrito.');
+    })->name('carrito.vaciar');
 
-    $lineas = [];
-    $total = 0;
+    Route::post('/carrito/confirmar', function (Request $request) {
+        if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+            return redirect()->route('admin');
+        }
 
-    foreach ($carrito as $item) {
-        $subtotal = $item['precio'] * $item['cantidad'];
-        $total += $subtotal;
-        $lineas[] = "{$item['cantidad']}x {$item['nombre']} ($" . number_format($subtotal, 2) . ")";
-    }
+        $carrito = session()->get('carrito', []);
 
-    Pedido::create([
-        'user_id' => Auth::id(),
-        'cliente_nombre' => $request->cliente_nombre,
-        'cliente_email' => Auth::user()?->email,
-        'cliente_telefono' => $request->cliente_telefono,
-        'detalle_productos' => implode(' | ', $lineas),
-        'total' => $total,
-        'estado' => 'Pendiente',
-    ]);
+        if (empty($carrito)) {
+            return back()->with('mensaje', 'Tu carrito está vacío.');
+        }
 
-    session()->forget('carrito');
+        $request->validate([
+            'cliente_nombre' => 'required|string|max:120',
+            'cliente_telefono' => 'required|digits:10',
+        ], [
+            'cliente_telefono.digits' => 'El número de teléfono debe tener exactamente 10 dígitos.',
+        ]);
 
-    return back()->with('mensaje', '¡Pedido apartado con éxito! Pasa a recogerlo y pagarlo en sucursal.');
-})->name('carrito.confirmar');
+        $lineas = [];
+        $total = 0;
+
+        foreach ($carrito as $item) {
+            $subtotal = $item['precio'] * $item['cantidad'];
+            $total += $subtotal;
+            $lineas[] = "{$item['cantidad']}x {$item['nombre']} ($" . number_format($subtotal, 2) . ")";
+        }
+
+        Pedido::create([
+            'user_id' => Auth::id(),
+            'cliente_nombre' => $request->cliente_nombre,
+            'cliente_email' => Auth::user()?->email,
+            'cliente_telefono' => $request->cliente_telefono,
+            'detalle_productos' => implode(' | ', $lineas),
+            'total' => $total,
+            'estado' => 'Pendiente',
+        ]);
+
+        session()->forget('carrito');
+
+        return back()->with('mensaje', '¡Pedido apartado con éxito! Pasa a recogerlo y pagarlo en sucursal.');
+    })->name('carrito.confirmar');
+});
 
 // Rutas de autenticación y Panel de Administración
 Route::get('/login', function () {
@@ -165,60 +182,83 @@ Route::post('/logout', function (Request $request) {
     return redirect()->route('inicio');
 })->name('logout');
 
-Route::post('/admin/servicios/{servicio}/foto', function (Request $request, Servicio $servicio) {
-    $request->validate([
-        'imagen' => 'required|image|max:10240',
-    ]);
+// Rutas exclusivas de Administrador
+Route::middleware('auth')->group(function () {
+    Route::get('/admin', function () {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            return redirect()->route('inicio');
+        }
 
-    $rutaImagen = $request->file('imagen')->store('servicios', 'public');
-    $servicio->update(['imagen' => $rutaImagen]);
+        return view('admin');
+    })->name('admin');
 
-    return back()->with('mensaje_exito', 'Foto del servicio actualizada correctamente.');
-})->name('admin.servicios.foto')->middleware('auth');
+    Route::post('/admin/servicios/{servicio}/foto', function (Request $request, Servicio $servicio) {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            abort(403);
+        }
 
-Route::post('/admin/productos/{producto}/foto', function (Request $request, Producto $producto) {
-    $request->validate([
-        'imagen' => 'required|image|max:10240',
-    ]);
+        $request->validate([
+            'imagen' => 'required|image|max:10240',
+        ]);
 
-    $rutaImagen = $request->file('imagen')->store('productos', 'public');
-    $producto->update(['imagen' => $rutaImagen]);
+        $rutaImagen = $request->file('imagen')->store('servicios', 'public');
+        $servicio->update(['imagen' => $rutaImagen]);
 
-    return back()->with('mensaje_exito', 'Foto del producto actualizada correctamente.');
-})->name('admin.productos.foto')->middleware('auth');
+        return back()->with('mensaje_exito', 'Foto del servicio actualizada correctamente.');
+    })->name('admin.servicios.foto');
 
-Route::get('/admin', function () {
-    if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
-        return redirect()->route('inicio');
-    }
+    Route::post('/admin/productos/{producto}/foto', function (Request $request, Producto $producto) {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            abort(403);
+        }
 
-    return view('admin');
-})->name('admin')->middleware('auth');
+        $request->validate([
+            'imagen' => 'required|image|max:10240',
+        ]);
 
-Route::post('/admin/evidencias', function (Request $request) {
-    $request->validate([
-        'evidencia_titulo' => 'required|string|max:100',
-        'evidencia_descripcion' => 'nullable|string|max:255',
-        'evidencia_imagen' => 'required|image|max:10240',
-    ]);
+        $rutaImagen = $request->file('imagen')->store('productos', 'public');
+        $producto->update(['imagen' => $rutaImagen]);
 
-    $rutaImagen = $request->file('evidencia_imagen')->store('evidencias', 'public');
+        return back()->with('mensaje_exito', 'Foto del producto actualizada correctamente.');
+    })->name('admin.productos.foto');
 
-    Evidencia::create([
-        'titulo' => $request->evidencia_titulo,
-        'descripcion' => $request->evidencia_descripcion,
-        'imagen' => $rutaImagen,
-    ]);
+    Route::post('/admin/evidencias', function (Request $request) {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            abort(403);
+        }
 
-    return back()->with('mensaje_exito', 'Evidencia de corte publicada en la galería.');
-})->name('admin.evidencias')->middleware('auth');
+        $request->validate([
+            'evidencia_titulo' => 'required|string|max:100',
+            'evidencia_descripcion' => 'nullable|string|max:255',
+            'evidencia_imagen' => 'required|image|max:10240',
+        ]);
 
-Route::post('/admin/pedidos/{pedido}/entregar', function (Pedido $pedido) {
-    $pedido->update(['estado' => 'Entregado']);
-    return back()->with('mensaje_exito', 'Pedido marcado como entregado.');
-})->name('admin.pedidos.entregar')->middleware('auth');
+        $rutaImagen = $request->file('evidencia_imagen')->store('evidencias', 'public');
 
-Route::post('/admin/pedidos/{pedido}/eliminar', function (Pedido $pedido) {
-    $pedido->delete();
-    return back()->with('mensaje_exito', 'Pedido eliminado.');
-})->name('admin.pedidos.eliminar')->middleware('auth');
+        Evidencia::create([
+            'titulo' => $request->evidencia_titulo,
+            'descripcion' => $request->evidencia_descripcion,
+            'imagen' => $rutaImagen,
+        ]);
+
+        return back()->with('mensaje_exito', 'Evidencia de corte publicada en la galería.');
+    })->name('admin.evidencias');
+
+    Route::post('/admin/pedidos/{pedido}/entregar', function (Pedido $pedido) {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $pedido->update(['estado' => 'Entregado']);
+        return back()->with('mensaje_exito', 'Pedido marcado como entregado.');
+    })->name('admin.pedidos.entregar');
+
+    Route::post('/admin/pedidos/{pedido}/eliminar', function (Pedido $pedido) {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $pedido->delete();
+        return back()->with('mensaje_exito', 'Pedido eliminado.');
+    })->name('admin.pedidos.eliminar');
+});
