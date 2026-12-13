@@ -113,6 +113,7 @@ new class extends Component
         }
 
         Cita::create([
+            'user_id' => Auth::id(),
             'cliente_nombre' => $this->cliente_nombre,
             'cliente_telefono' => $this->cliente_telefono,
             'barbero_id' => $this->barbero,

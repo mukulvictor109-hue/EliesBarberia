@@ -7,12 +7,13 @@ use App\Models\Evidencia;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\Servicio;
+use App\Models\User;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component
 {
-    public $pestana = 'citas';
+    public $pestana = 'caja';
     public $mensaje = '';
 
     // Campos de Horarios y Ubicación
@@ -75,6 +76,86 @@ new class extends Component
     {
         $this->reporte_inicio = now()->startOfMonth()->toDateString();
         $this->reporte_fin = now()->endOfMonth()->toDateString();
+    }
+
+    // --- CAJA / COBRO UNIFICADO POR CLIENTE ---
+    #[Computed]
+    public function cuentasPendientes()
+    {
+        $citasPendientes = Cita::with(['barbero', 'servicio', 'user'])
+            ->whereIn('estado', ['pendiente', 'confirmada'])
+            ->orderBy('fecha', 'asc')
+            ->orderBy('hora', 'asc')
+            ->get();
+
+        $pedidosPendientes = Pedido::where('estado', 'Pendiente')
+            ->latest()
+            ->get();
+
+        $cuentas = [];
+
+        foreach ($citasPendientes as $cita) {
+            $llave = $cita->user_id ? 'user_' . $cita->user_id : 'tel_' . preg_replace('/\D/', '', $cita->cliente_telefono);
+
+            if (!isset($cuentas[$llave])) {
+                $cuentas[$llave] = [
+                    'llave' => $llave,
+                    'user_id' => $cita->user_id,
+                    'nombre' => $cita->user->name ?? $cita->cliente_nombre,
+                    'telefono' => $cita->cliente_telefono,
+                    'citas' => collect(),
+                    'pedidos' => collect(),
+                ];
+            }
+
+            $cuentas[$llave]['citas']->push($cita);
+        }
+
+        foreach ($pedidosPendientes as $pedido) {
+            $llave = $pedido->user_id ? 'user_' . $pedido->user_id : 'tel_' . preg_replace('/\D/', '', $pedido->cliente_telefono);
+
+            if (!isset($cuentas[$llave])) {
+                $usuarioPedido = $pedido->user_id ? User::find($pedido->user_id) : null;
+                $cuentas[$llave] = [
+                    'llave' => $llave,
+                    'user_id' => $pedido->user_id,
+                    'nombre' => $usuarioPedido->name ?? $pedido->cliente_nombre,
+                    'telefono' => $pedido->cliente_telefono,
+                    'citas' => collect(),
+                    'pedidos' => collect(),
+                ];
+            }
+
+            $cuentas[$llave]['pedidos']->push($pedido);
+        }
+
+        return collect($cuentas)->map(function ($cuenta) {
+            $subtotalCitas = $cuenta['citas']->sum(fn($c) => $c->servicio->precio ?? 0);
+            $subtotalPedidos = $cuenta['pedidos']->sum('total');
+            $cuenta['subtotal_citas'] = $subtotalCitas;
+            $cuenta['subtotal_pedidos'] = $subtotalPedidos;
+            $cuenta['total_unificado'] = $subtotalCitas + $subtotalPedidos;
+            return $cuenta;
+        })->values();
+    }
+
+    public function liquidarCuentaUnificada($llave)
+    {
+        $cuenta = $this->cuentasPendientes->firstWhere('llave', $llave);
+
+        if (!$cuenta) {
+            return;
+        }
+
+        foreach ($cuenta['citas'] as $cita) {
+            $cita->update(['estado' => 'completada']);
+        }
+
+        foreach ($cuenta['pedidos'] as $pedido) {
+            $pedido->update(['estado' => 'Entregado']);
+        }
+
+        $this->mensaje = "Cuenta de {$cuenta['nombre']} liquidada por $" . number_format($cuenta['total_unificado'], 2) . " MXN. Registrada en el Reporte de Ventas.";
     }
 
     // --- CITAS ---
@@ -274,8 +355,11 @@ new class extends Component
 
 <div>
     <nav class="admin-tabs-nav" style="margin-bottom: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button type="button" wire:click="cambiarPestana('caja')" style="background-color: var(--lime); color: var(--ink-black);">
+            Caja / Cobro Unificado ({{ $this->cuentasPendientes->count() }})
+        </button>
         <button type="button" wire:click="cambiarPestana('citas')">Citas ({{ $this->citas->count() }})</button>
-        <button type="button" wire:click="cambiarPestana('reportes')" style="background-color: var(--lime); color: var(--ink-black);">Reporte de Ventas</button>
+        <button type="button" wire:click="cambiarPestana('reportes')">Reporte de Ventas</button>
         <button type="button" wire:click="cambiarPestana('barberos')">Barberos</button>
         <button type="button" wire:click="cambiarPestana('servicios')">Servicios</button>
         <button type="button" wire:click="cambiarPestana('productos')">Productos</button>
@@ -299,6 +383,66 @@ new class extends Component
         <aside role="alert" class="no-print" style="margin-bottom: 1.5rem;">
             <strong>{{ $errors->first('imagen') }}</strong>
         </aside>
+    @endif
+
+    {{-- PESTAÑA 0: CAJA / COBRO UNIFICADO POR CLIENTE --}}
+    @if ($pestana === 'caja')
+        <h3>Caja · Cuentas Abiertas por Cliente</h3>
+        <p style="margin-bottom: 1.5rem; color: var(--ink-muted);">
+            Agrupa automáticamente las citas activas y los productos apartados de cada cliente para cobrarlos juntos en sucursal.
+        </p>
+
+        @forelse ($this->cuentasPendientes as $cuenta)
+            <article style="background: var(--white);">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; border-bottom: var(--border-hard); padding-bottom: 0.85rem; margin-bottom: 1rem;">
+                    <div>
+                        <h4 style="font-size: 1.3rem; margin-bottom: 0.25rem;">{{ $cuenta['nombre'] }}</h4>
+                        <span style="font-size: 0.85rem; color: var(--ink-muted);">Tel: <strong>{{ $cuenta['telefono'] }}</strong></span>
+                    </div>
+
+                    <div style="text-align: right;">
+                        <small style="display: block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--ink-muted);">Total a cobrar</small>
+                        <strong style="font-family: 'Archivo Black', sans-serif; font-size: 1.65rem;">
+                            ${{ number_format($cuenta['total_unificado'], 2) }} MXN
+                        </strong>
+                    </div>
+                </div>
+
+                @if ($cuenta['citas']->count() > 0)
+                    <div style="margin-bottom: 0.85rem;">
+                        <span class="duracion" style="margin-bottom: 0.4rem;">Servicios ({{ $cuenta['citas']->count() }})</span>
+                        <ul style="margin-left: 1.2rem; margin-top: 0.35rem;">
+                            @foreach ($cuenta['citas'] as $c)
+                                <li>
+                                    <strong>{{ $c->servicio->nombre ?? 'Servicio' }}</strong> con {{ $c->barbero->nombre ?? 'Barbero' }}
+                                    ({{ \Carbon\Carbon::parse($c->fecha)->format('d/m/Y') }} · {{ \Carbon\Carbon::parse($c->hora)->format('h:i A') }})
+                                    — <strong>${{ number_format($c->servicio->precio ?? 0, 2) }} MXN</strong>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                @if ($cuenta['pedidos']->count() > 0)
+                    <div style="margin-bottom: 1rem;">
+                        <span class="duracion" style="margin-bottom: 0.4rem;">Productos Apartados ({{ $cuenta['pedidos']->count() }})</span>
+                        <ul style="margin-left: 1.2rem; margin-top: 0.35rem;">
+                            @foreach ($cuenta['pedidos'] as $p)
+                                <li>
+                                    {{ $p->detalle_productos }} — <strong>${{ number_format($p->total, 2) }} MXN</strong>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <button type="button" wire:click="liquidarCuentaUnificada('{{ $cuenta['llave'] }}')" class="eb-cta-lime">
+                    COBRAR Y LIQUIDAR CUENTA (${{ number_format($cuenta['total_unificado'], 2) }} MXN) ✓
+                </button>
+            </article>
+        @empty
+            <p>No hay cuentas pendientes de cobro en este momento.</p>
+        @endforelse
     @endif
 
     {{-- PESTAÑA 1: CITAS --}}
@@ -328,7 +472,7 @@ new class extends Component
         @endforelse
     @endif
 
-    {{-- PESTAÑA NUEVA: REPORTE DE VENTAS Y CORTE DE CAJA --}}
+    {{-- PESTAÑA: REPORTE DE VENTAS Y CORTE DE CAJA --}}
     @if ($pestana === 'reportes')
         @php
             $cortesRealizados = $this->citasCompletadasReporte;
@@ -424,7 +568,6 @@ new class extends Component
             }
         </style>
 
-        {{-- ENCABEZADO EXCLUSIVO PARA IMPRESIÓN / PDF --}}
         <div class="print-only-header">
             <div>
                 <h2>ELIEL'S BARBER SHOP — CORTE DE CAJA</h2>
@@ -459,7 +602,6 @@ new class extends Component
             </div>
         </fieldset>
 
-        {{-- TARJETAS DE RESUMEN --}}
         <div class="reporte-kpis" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
             <article style="margin: 0; background: var(--white);">
                 <small style="text-transform: uppercase; font-weight: 700; color: var(--ink-muted);">Servicios Completados ({{ $cortesRealizados->count() }})</small>
@@ -477,7 +619,6 @@ new class extends Component
             </article>
         </div>
 
-        {{-- TABLA 1: CORTES REALIZADOS --}}
         <h4>1. Cortes y Servicios Realizados (Estado: Completada)</h4>
         @if ($cortesRealizados->count() > 0)
             <table style="margin-bottom: 2rem;">
@@ -508,7 +649,6 @@ new class extends Component
             <p style="margin-bottom: 2rem;">No hay cortes marcados como <strong>Completada</strong> en estas fechas.</p>
         @endif
 
-        {{-- TABLA 2: PRODUCTOS VENDIDOS --}}
         <h4>2. Productos Vendidos en Sucursal (Estado: Entregado)</h4>
         @if ($ventasProductos->count() > 0)
             <table>

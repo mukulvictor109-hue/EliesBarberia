@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Cita extends Model
 {
     protected $fillable = [
+        'user_id',
         'cliente_nombre',
         'cliente_telefono',
         'barbero_id',
@@ -15,6 +16,11 @@ class Cita extends Model
         'hora',
         'estado',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function barbero()
     {

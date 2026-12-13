@@ -699,6 +699,8 @@
                 @auth
                     @if ($esAdminNav)
                         <li><a href="{{ route('admin') }}" class="{{ request()->routeIs('admin') ? 'active' : '' }}">Panel Admin</a></li>
+                    @else
+                        <li><a href="{{ route('mi-cuenta') }}" class="{{ request()->routeIs('mi-cuenta') ? 'active' : '' }}">Mi Cuenta</a></li>
                     @endif
                 @else
                     <li><a href="{{ route('login') }}" class="{{ request()->routeIs('login') ? 'active' : '' }}">Iniciar Sesión</a></li>
@@ -864,6 +866,14 @@
                          <li><strong>3. Tus Datos:</strong> Escribe el nombre con el que te llamaremos en sucursal y tu teléfono de contacto (10 dígitos).</li>
                        </ul>`
             },
+            'mi-cuenta': {
+                titulo: 'Tu Cuenta Unificada',
+                html: `<p>Consulta en un solo lugar todo lo que tienes reservado en sucursal:</p>
+                       <ul>
+                         <li><strong>Citas y Productos:</strong> Si agendaste un corte y además apartaste productos, aquí ves la suma total.</li>
+                         <li><strong>Pago en Sucursal:</strong> No necesitas pagar por adelantado; liquida tu cuenta completa al llegar a tu cita.</li>
+                       </ul>`
+            },
             'login': {
                 titulo: 'Acceso de Clientes y Administración',
                 html: `<p>Inicia sesión según tu perfil para continuar:</p>
@@ -876,9 +886,9 @@
                 titulo: 'Panel de Control de Sucursal',
                 html: `<p>Desde aquí administras toda la operación diaria de Eliel's Barber:</p>
                        <ul>
+                         <li><strong>Caja / Cobro Unificado:</strong> Cobra juntos en un solo clic el corte y los productos apartados de un cliente.</li>
                          <li><strong>Citas y Reportes:</strong> Confirma citas, márcalas como completadas y genera tu corte de caja imprimible.</li>
                          <li><strong>Catálogo y Evidencias:</strong> Agrega o edita barberos, servicios, productos, fotos y horarios.</li>
-                         <li><strong>Pedidos Apartados:</strong> Marca los pedidos como <em>Entregado</em> cuando el cliente pase a recogerlos.</li>
                        </ul>`
             }
         };

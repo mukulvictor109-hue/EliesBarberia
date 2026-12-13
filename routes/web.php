@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Barbero;
+use App\Models\Cita;
 use App\Models\Configuracion;
 use App\Models\Pedido;
 use App\Models\Producto;
@@ -44,7 +45,7 @@ Route::get('/citas', function () {
     return view('citas');
 })->name('citas')->middleware('auth');
 
-// Carrito de compras: solo clientes autenticados
+// Carrito de compras y cuenta unificada: solo clientes autenticados
 Route::middleware('auth')->group(function () {
     Route::post('/carrito/agregar/{producto}', function (Producto $producto) {
         if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
@@ -126,6 +127,44 @@ Route::middleware('auth')->group(function () {
 
         return back()->with('mensaje', '¡Pedido apartado con éxito! Pasa a recogerlo y pagarlo en sucursal.');
     })->name('carrito.confirmar');
+
+    Route::get('/mi-cuenta', function () {
+        if (Auth::user()->email === 'admin@elielsbarber.com' || Auth::user()->role === 'admin') {
+            return redirect()->route('admin');
+        }
+
+        $userId = Auth::id();
+
+        $citasActivas = Cita::with(['barbero', 'servicio'])
+            ->where('user_id', $userId)
+            ->whereIn('estado', ['pendiente', 'confirmada'])
+            ->orderBy('fecha', 'asc')
+            ->orderBy('hora', 'asc')
+            ->get();
+
+        $pedidosPendientes = Pedido::where('user_id', $userId)
+            ->where('estado', 'Pendiente')
+            ->latest()
+            ->get();
+
+        $historialCitas = Cita::with(['barbero', 'servicio'])
+            ->where('user_id', $userId)
+            ->whereIn('estado', ['completada', 'cancelada'])
+            ->orderBy('fecha', 'desc')
+            ->get();
+
+        $historialPedidos = Pedido::where('user_id', $userId)
+            ->where('estado', '!=', 'Pendiente')
+            ->latest()
+            ->get();
+
+        return view('mi-cuenta', compact(
+            'citasActivas',
+            'pedidosPendientes',
+            'historialCitas',
+            'historialPedidos'
+        ));
+    })->name('mi-cuenta');
 });
 
 // Rutas de autenticación y Panel de Administración
