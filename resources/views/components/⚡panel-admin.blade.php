@@ -146,7 +146,7 @@ new class extends Component
         ]);
 
         $this->reset(['barbero_nombre', 'barbero_puesto', 'barbero_especialidad', 'barbero_horario']);
-        $this->mensaje = 'Barbero agregado correctamente.';
+        $this->mensaje = 'Barbero agregado correctamente. Ahora puedes subirle su foto abajo.';
     }
 
     public function toggleBarbero($id)
@@ -360,6 +360,7 @@ new class extends Component
                 footer,
                 .no-print,
                 .admin-tabs-nav,
+                .eb-help-fab,
                 .eb-help-float,
                 button,
                 fieldset {
@@ -566,6 +567,16 @@ new class extends Component
             <article>
                 <h4>{{ $barbero->nombre }} ({{ $barbero->puesto }})</h4>
                 <p>{{ $barbero->especialidad }} — <em>{{ $barbero->horario }}</em></p>
+                @if ($barbero->foto)
+                    <p><img src="{{ asset('storage/' . $barbero->foto) }}" alt="{{ $barbero->nombre }}" style="max-width: 130px; border: 2px solid #000;"></p>
+                @endif
+
+                <form method="POST" action="{{ route('admin.barberos.foto', $barbero) }}" enctype="multipart/form-data" style="margin: 0.75rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                    @csrf
+                    <input type="file" name="imagen" accept="image/*" required>
+                    <button type="submit">Guardar Foto</button>
+                </form>
+
                 <p>Estado: <strong>{{ $barbero->activo ? 'Activo' : 'Inactivo' }}</strong></p>
                 <button type="button" wire:click="toggleBarbero({{ $barbero->id }})">
                     {{ $barbero->activo ? 'Desactivar' : 'Activar' }}

@@ -222,6 +222,21 @@ Route::middleware('auth')->group(function () {
         return back()->with('mensaje_exito', 'Foto del producto actualizada correctamente.');
     })->name('admin.productos.foto');
 
+    Route::post('/admin/barberos/{barbero}/foto', function (Request $request, Barbero $barbero) {
+        if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
+            abort(403);
+        }
+
+        $request->validate([
+            'imagen' => 'required|image|max:10240',
+        ]);
+
+        $rutaImagen = $request->file('imagen')->store('barberos', 'public');
+        $barbero->update(['foto' => $rutaImagen]);
+
+        return back()->with('mensaje_exito', 'Foto del barbero actualizada correctamente.');
+    })->name('admin.barberos.foto');
+
     Route::post('/admin/evidencias', function (Request $request) {
         if (Auth::user()->email !== 'admin@elielsbarber.com' && Auth::user()->role !== 'admin') {
             abort(403);
